@@ -1,6 +1,6 @@
 use crate::config::{parse_nodes_import, DomainGroup, OutboundGroup, Subscription};
 use crate::fakeip::{find_duplicate_domains, DuplicateDomain};
-use crate::outbound::test_node_latency;
+use crate::outbound::probe_node;
 use crate::proxy::{run_urltest_for_group, AppState, ConnRecord};
 use crate::sub::{fetch_subscription_text, parse_subscription_content};
 use crate::sys::{disable_tproxy, enable_tproxy, is_lan_ipv4, is_tproxy_enabled};
@@ -69,6 +69,18 @@ struct ChangePasswordReq {
 #[derive(Deserialize)]
 struct TagReq {
     tag: String,
+}
+
+#[derive(Deserialize)]
+struct TestNodesReq {
+    #[serde(default)]
+    tag: Option<String>,
+    #[serde(default)]
+    host: Option<String>,
+    #[serde(default)]
+    port: Option<u16>,
+    #[serde(default)]
+    path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -935,25 +947,45 @@ async fn handle_http(mut stream: TcpStream, state: Arc<AppState>) -> io::Result<
             }
         },
         ("POST", "/api/test") => {
+            let req = serde_json::from_slice::<TestNodesReq>(body).unwrap_or(TestNodesReq {
+                tag: None,
+                host: None,
+                port: None,
+                path: None,
+            });
+            let host = req.host.unwrap_or_else(|| "www.gstatic.com".to_string());
+            let port = req.port.unwrap_or(80);
+            let path = req.path.unwrap_or_else(|| "/generate_204".to_string());
             let snapshot = state.nodes.read().unwrap().clone();
             let mut handles = Vec::new();
             for node in snapshot {
                 if !node.supported {
                     continue;
                 }
+                if let Some(ref tag) = req.tag {
+                    if node.tag != *tag {
+                        continue;
+                    }
+                }
+                let host = host.clone();
+                let path = path.clone();
                 handles.push(tokio::spawn(async move {
                     let tag = node.tag.clone();
-                    let res = test_node_latency(&node).await;
+                    let res = probe_node(&node, &host, port, &path).await;
                     (tag, res)
                 }));
             }
             let mut results = serde_json::Map::new();
+            let mut errors = serde_json::Map::new();
             let mut updates = Vec::new();
             for h in handles {
                 if let Ok((tag, res)) = h.await {
                     let ms = match res {
                         Ok(v) => v as i64,
-                        Err(_) => -1,
+                        Err(e) => {
+                            errors.insert(tag.clone(), serde_json::json!(e));
+                            -1
+                        }
                     };
                     updates.push((tag.clone(), ms));
                     results.insert(tag, serde_json::json!(ms));
@@ -965,7 +997,7 @@ async fn handle_http(mut stream: TcpStream, state: Arc<AppState>) -> io::Result<
                     map.insert(tag, ms);
                 }
             }
-            let j = serde_json::json!({"ok": true, "latencies_ms": results}).to_string();
+            let j = serde_json::json!({"ok": true, "latencies_ms": results, "errors": errors}).to_string();
             write_response(&mut stream, "200 OK", "application/json", j.as_bytes()).await
         }
         ("GET", "/api/outbound-groups") => {

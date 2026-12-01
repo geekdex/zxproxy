@@ -819,6 +819,44 @@ fn sb_outbound_to_node(ob: SbOutbound) -> Option<ProxyNode> {
             supported: true,
             source_sub: None,
         }),
+        "trojan" => {
+            let (ws_enabled, ws_path, ws_host, early_data_len) = match ob.transport.as_ref() {
+                Some(tr) if tr.kind == "ws" => {
+                    let (p, ed) = parse_ws_early_data(&tr.path);
+                    let host = tr
+                        .headers
+                        .get("Host")
+                        .or_else(|| tr.headers.get("host"))
+                        .cloned()
+                        .unwrap_or_else(|| sni.clone());
+                    (true, p, host, ed)
+                }
+                _ => (false, "/".to_string(), sni.clone(), 0),
+            };
+            Some(ProxyNode {
+                protocol: "trojan".to_string(),
+                tag,
+                server: ob.server,
+                server_port: ob.server_port,
+                uuid: [0u8; 16],
+                uuid_str: String::new(),
+                flow: String::new(),
+                username: String::new(),
+                password: ob.password,
+                tls_enabled: true,
+                tls_insecure,
+                sni,
+                ws_enabled,
+                ws_path,
+                ws_host,
+                early_data_len,
+                is_reality: false,
+                reality_public_key: [0u8; 32],
+                reality_short_id: [0u8; 8],
+                supported: true,
+                source_sub: None,
+            })
+        }
         "hysteria2" => Some(ProxyNode {
             protocol: "hysteria2".to_string(),
             tag,
@@ -989,6 +1027,64 @@ pub fn parse_share_uri(line: &str) -> Option<ProxyNode> {
         });
     }
 
+    if let Some(rest) = trimmed.strip_prefix("trojan://") {
+        let (authority, query, frag) = split_uri_parts(rest);
+        let (password_raw, hostport) = authority.split_once('@')?;
+        let password = percent_decode(password_raw);
+        let (server, server_port) = parse_hostport(hostport, 443)?;
+        let params = parse_query_params(query);
+        let sni = params
+            .get("sni")
+            .filter(|s| !s.is_empty())
+            .cloned()
+            .unwrap_or_else(|| server.clone());
+        let tls_insecure = params
+            .get("allowinsecure")
+            .or_else(|| params.get("insecure"))
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let tr_type = params.get("type").map(|s| s.as_str()).unwrap_or("tcp");
+        let ws_enabled = tr_type == "ws";
+        let (ws_path, early_data_len) = if ws_enabled {
+            parse_ws_early_data(params.get("path").map(|s| s.as_str()).unwrap_or("/"))
+        } else {
+            ("/".to_string(), 0)
+        };
+        let ws_host = params
+            .get("host")
+            .filter(|s| !s.is_empty())
+            .cloned()
+            .unwrap_or_else(|| sni.clone());
+        let tag = if frag.trim().is_empty() {
+            format!("{}:{}", server, server_port)
+        } else {
+            frag.trim().to_string()
+        };
+        return Some(ProxyNode {
+            protocol: "trojan".to_string(),
+            tag,
+            server,
+            server_port,
+            uuid: [0u8; 16],
+            uuid_str: String::new(),
+            flow: String::new(),
+            username: String::new(),
+            password,
+            tls_enabled: true,
+            tls_insecure,
+            sni,
+            ws_enabled,
+            ws_path,
+            ws_host,
+            early_data_len,
+            is_reality: false,
+            reality_public_key: [0u8; 32],
+            reality_short_id: [0u8; 8],
+            supported: true,
+            source_sub: None,
+        });
+    }
+
     if let Some(rest) = trimmed
         .strip_prefix("hysteria2://")
         .or_else(|| trimmed.strip_prefix("hy2://"))
@@ -1108,7 +1204,7 @@ pub fn parse_share_uri(line: &str) -> Option<ProxyNode> {
     None
 }
 
-/// Parse pasted node import content (supports VLESS, HTTP, SOCKS5, Hysteria2):
+/// Parse pasted node import content (supports VLESS, Trojan, HTTP, SOCKS5, Hysteria2):
 /// - JSON array of sing-box outbound objects (`import.json`)
 /// - Single JSON outbound object
 /// - Full sing-box config JSON (`{ "outbounds": [...] }`)

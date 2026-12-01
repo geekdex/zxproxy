@@ -1,5 +1,6 @@
 use crate::config::ProxyNode;
 use crate::hy2::Hy2Stream;
+use crate::trojan::TrojanStream;
 use crate::vless::{dial_tcp_prefer_v4, shared_tls_config, TargetAddr, VlessStream};
 use base64::engine::general_purpose::STANDARD as B64_STD;
 use base64::Engine;
@@ -77,6 +78,7 @@ pub enum ProxyStream {
     HttpTls(Box<PrefixedStream<TlsStream<TcpStream>>>),
     Socks(TcpStream),
     Hysteria2(Hy2Stream),
+    Trojan(TrojanStream),
 }
 
 impl AsyncRead for ProxyStream {
@@ -91,6 +93,7 @@ impl AsyncRead for ProxyStream {
             ProxyStream::HttpTls(s) => Pin::new(&mut **s).poll_read(cx, buf),
             ProxyStream::Socks(s) => Pin::new(s).poll_read(cx, buf),
             ProxyStream::Hysteria2(s) => Pin::new(s).poll_read(cx, buf),
+            ProxyStream::Trojan(s) => Pin::new(s).poll_read(cx, buf),
         }
     }
 }
@@ -107,6 +110,7 @@ impl AsyncWrite for ProxyStream {
             ProxyStream::HttpTls(s) => Pin::new(&mut **s).poll_write(cx, buf),
             ProxyStream::Socks(s) => Pin::new(s).poll_write(cx, buf),
             ProxyStream::Hysteria2(s) => Pin::new(s).poll_write(cx, buf),
+            ProxyStream::Trojan(s) => Pin::new(s).poll_write(cx, buf),
         }
     }
 
@@ -117,6 +121,7 @@ impl AsyncWrite for ProxyStream {
             ProxyStream::HttpTls(s) => Pin::new(&mut **s).poll_flush(cx),
             ProxyStream::Socks(s) => Pin::new(s).poll_flush(cx),
             ProxyStream::Hysteria2(s) => Pin::new(s).poll_flush(cx),
+            ProxyStream::Trojan(s) => Pin::new(s).poll_flush(cx),
         }
     }
 
@@ -127,6 +132,7 @@ impl AsyncWrite for ProxyStream {
             ProxyStream::HttpTls(s) => Pin::new(&mut **s).poll_shutdown(cx),
             ProxyStream::Socks(s) => Pin::new(s).poll_shutdown(cx),
             ProxyStream::Hysteria2(s) => Pin::new(s).poll_shutdown(cx),
+            ProxyStream::Trojan(s) => Pin::new(s).poll_shutdown(cx),
         }
     }
 }
@@ -350,6 +356,9 @@ impl ProxyStream {
             "hysteria2" => Hy2Stream::connect(node, target)
                 .await
                 .map(ProxyStream::Hysteria2),
+            "trojan" => TrojanStream::connect(node, target)
+                .await
+                .map(ProxyStream::Trojan),
             _ => VlessStream::connect(node, target)
                 .await
                 .map(|s| ProxyStream::Vless(Box::new(s))),
@@ -357,21 +366,27 @@ impl ProxyStream {
     }
 }
 
-/// End-to-end latency test through any supported proxy node to `cp.cloudflare.com/generate_204`.
-pub async fn test_node_latency(node: &ProxyNode) -> Result<u64, String> {
+/// End-to-end latency test through any supported proxy node to a configurable HTTP target.
+pub async fn probe_node(node: &ProxyNode, host: &str, port: u16, path: &str) -> Result<u64, String> {
     if !node.supported {
         return Err("unsupported".to_string());
     }
     let start = Instant::now();
-    let target = TargetAddr::Domain("cp.cloudflare.com".to_string(), 80);
+    let target = TargetAddr::Domain(host.to_string(), port);
     let mut stream =
         tokio::time::timeout(Duration::from_secs(7), ProxyStream::connect(node, &target))
             .await
             .map_err(|_| "connect timeout".to_string())?
             .map_err(|e| e.to_string())?;
 
-    let req = b"GET /generate_204 HTTP/1.1\r\nHost: cp.cloudflare.com\r\nConnection: close\r\n\r\n";
-    stream.write_all(req).await.map_err(|e| e.to_string())?;
+    let req = format!(
+        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        path, host
+    );
+    stream
+        .write_all(req.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
     stream.flush().await.map_err(|e| e.to_string())?;
 
     let mut resp = [0u8; 256];
@@ -388,6 +403,11 @@ pub async fn test_node_latency(node: &ProxyNode) -> Result<u64, String> {
             text.lines().next().unwrap_or("<empty>")
         ))
     }
+}
+
+/// Default latency probe target used by the Web UI.
+pub async fn test_node_latency(node: &ProxyNode) -> Result<u64, String> {
+    probe_node(node, "www.gstatic.com", 80, "/generate_204").await
 }
 
 #[cfg(test)]

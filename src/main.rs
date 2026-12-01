@@ -7,6 +7,7 @@ mod proxy;
 mod reality;
 mod sub;
 mod sys;
+mod trojan;
 mod vless;
 mod web;
 

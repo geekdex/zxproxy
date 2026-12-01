@@ -348,6 +348,7 @@ struct ClashProxyFields {
     network: String,
     ws_path: String,
     ws_host: String,
+    early_data_len: usize,
     reality_pbk: String,
     reality_sid: String,
 }
@@ -386,10 +387,35 @@ impl ClashProxyFields {
             (_, "sni") | (_, "servername") => self.sni = unquote_yaml(v),
             (_, "flow") => self.flow = unquote_yaml(v),
             (_, "network") => self.network = unquote_yaml(v).to_ascii_lowercase(),
+            (_, "max-early-data") => {
+                self.early_data_len = unquote_yaml(v).trim().parse::<usize>().unwrap_or(0)
+            }
             ("ws-opts", "path") => self.ws_path = unquote_yaml(v),
             ("headers", "host") => self.ws_host = unquote_yaml(v),
             ("reality-opts", "public-key") => self.reality_pbk = unquote_yaml(v),
             ("reality-opts", "short-id") => self.reality_sid = unquote_yaml(v),
+            _ => {}
+        }
+    }
+
+    fn apply_json_val(&mut self, key: &str, val: &serde_json::Value, section: &str) {
+        match val {
+            serde_json::Value::String(s) => self.apply_kv(key, s, section),
+            serde_json::Value::Bool(b) => {
+                self.apply_kv(key, if *b { "true" } else { "false" }, section)
+            }
+            serde_json::Value::Number(n) => self.apply_kv(key, &n.to_string(), section),
+            serde_json::Value::Object(map) => {
+                let sub_sec = match key.trim().to_ascii_lowercase().as_str() {
+                    "ws-opts" => "ws-opts",
+                    "headers" => "headers",
+                    "reality-opts" => "reality-opts",
+                    _ => section,
+                };
+                for (k, v) in map {
+                    self.apply_json_val(k, v, sub_sec);
+                }
+            }
             _ => {}
         }
     }
@@ -415,7 +441,7 @@ impl ClashProxyFields {
                 let is_reality = !self.reality_pbk.is_empty();
                 let tls_enabled = self.tls || is_reality;
                 let ws_enabled = self.network == "ws";
-                let (ws_path, early_data_len) = if ws_enabled {
+                let (ws_path, path_ed) = if ws_enabled {
                     parse_ws_early_data(if self.ws_path.is_empty() {
                         "/"
                     } else {
@@ -423,6 +449,11 @@ impl ClashProxyFields {
                     })
                 } else {
                     ("/".to_string(), 0)
+                };
+                let early_data_len = if path_ed > 0 {
+                    path_ed
+                } else {
+                    self.early_data_len
                 };
                 let ws_host = if self.ws_host.is_empty() {
                     sni.clone()
@@ -458,6 +489,51 @@ impl ClashProxyFields {
                     reality_public_key,
                     reality_short_id,
                     supported: reality_ok,
+                    source_sub: None,
+                })
+            }
+            "trojan" => {
+                let ws_enabled = self.network == "ws";
+                let (ws_path, path_ed) = if ws_enabled {
+                    parse_ws_early_data(if self.ws_path.is_empty() {
+                        "/"
+                    } else {
+                        &self.ws_path
+                    })
+                } else {
+                    ("/".to_string(), 0)
+                };
+                let early_data_len = if path_ed > 0 {
+                    path_ed
+                } else {
+                    self.early_data_len
+                };
+                let ws_host = if self.ws_host.is_empty() {
+                    sni.clone()
+                } else {
+                    self.ws_host
+                };
+                Some(ProxyNode {
+                    protocol: "trojan".to_string(),
+                    tag,
+                    server: self.server,
+                    server_port: self.port,
+                    uuid: [0u8; 16],
+                    uuid_str: String::new(),
+                    flow: String::new(),
+                    username: String::new(),
+                    password: self.password,
+                    tls_enabled: true,
+                    tls_insecure: self.skip_cert_verify,
+                    sni,
+                    ws_enabled,
+                    ws_path,
+                    ws_host,
+                    early_data_len,
+                    is_reality: false,
+                    reality_public_key: [0u8; 32],
+                    reality_short_id: [0u8; 8],
+                    supported: true,
                     source_sub: None,
                 })
             }
@@ -533,6 +609,39 @@ impl ClashProxyFields {
             _ => None,
         }
     }
+}
+
+/// Parse Clash JSON subscriptions (`{"proxies":[...]}` or a bare proxy array).
+/// Unsupported proxy types are skipped; VLESS/Hysteria2/SOCKS5/HTTP are reused
+/// through `ClashProxyFields::into_proxy_node()`.
+pub fn parse_clash_proxies_json(raw: &str) -> Vec<ProxyNode> {
+    let val: serde_json::Value = match serde_json::from_str(raw) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    let arr = if val.is_array() {
+        val.as_array()
+    } else {
+        val.get("proxies").and_then(|p| p.as_array())
+    };
+    let Some(arr) = arr else {
+        return Vec::new();
+    };
+
+    let mut nodes = Vec::new();
+    for item in arr {
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let mut fields = ClashProxyFields::default();
+        for (k, v) in obj {
+            fields.apply_json_val(k, v, "");
+        }
+        if let Some(node) = fields.into_proxy_node() {
+            nodes.push(node);
+        }
+    }
+    nodes
 }
 
 pub fn parse_clash_proxies_yaml(raw: &str) -> Vec<ProxyNode> {
@@ -632,6 +741,11 @@ pub fn parse_subscription_content(raw: &str) -> Result<Vec<ProxyNode>, String> {
         if let Ok(nodes) = parse_nodes_import(cleaned) {
             return Ok(nodes);
         }
+        // 1b. Clash JSON: {"proxies":[...]} or bare proxy array
+        let clash_json_nodes = parse_clash_proxies_json(cleaned);
+        if !clash_json_nodes.is_empty() {
+            return Ok(clash_json_nodes);
+        }
     }
 
     // 2. Clash YAML
@@ -655,6 +769,10 @@ pub fn parse_subscription_content(raw: &str) -> Result<Vec<ProxyNode>, String> {
             if let Ok(nodes) = parse_nodes_import(dec) {
                 return Ok(nodes);
             }
+            let clash_json_nodes = parse_clash_proxies_json(dec);
+            if !clash_json_nodes.is_empty() {
+                return Ok(clash_json_nodes);
+            }
         }
         if dec.contains("proxies:") {
             let clash_nodes = parse_clash_proxies_yaml(dec);
@@ -668,7 +786,7 @@ pub fn parse_subscription_content(raw: &str) -> Result<Vec<ProxyNode>, String> {
         }
     }
 
-    Err("未在订阅中解析到支持的节点（当前支持 VLESS / Hysteria2 / SOCKS5 / HTTP，兼容 Sing-box JSON、Clash YAML、Base64 与分享链接）".to_string())
+    Err("未在订阅中解析到支持的节点（当前支持 VLESS / Trojan / Hysteria2 / SOCKS5 / HTTP，兼容 Sing-box JSON、Clash JSON/YAML、Base64 与分享链接）".to_string())
 }
 
 #[cfg(test)]
@@ -703,6 +821,63 @@ proxies:
         assert_eq!(nodes[1].tag, "JP-Hy2");
         assert_eq!(nodes[1].protocol, "hysteria2");
         assert_eq!(nodes[1].password, "secret");
+    }
+
+    #[test]
+    fn test_parse_clash_json_proxies() {
+        let raw = r#"{
+            "mixed-port": 7890,
+            "proxies": [
+                {
+                    "name": "CN-VLESS",
+                    "type": "vless",
+                    "server": "1.1.1.1",
+                    "port": 443,
+                    "uuid": "11111111-1111-1111-1111-111111111111",
+                    "tls": true,
+                    "skip-cert-verify": false,
+                    "network": "ws",
+                    "ws-opts": {
+                        "path": "/ws?ed=2560",
+                        "headers": { "Host": "hk.example.com" }
+                    },
+                    "servername": "hk.example.com"
+                },
+                {
+                    "name": "CN-Trojan",
+                    "type": "trojan",
+                    "server": "2.2.2.2",
+                    "port": 443,
+                    "password": "secret",
+                    "tls": true,
+                    "skip-cert-verify": false,
+                    "network": "ws",
+                    "ws-opts": {
+                        "path": "/trojan-ws",
+                        "headers": { "Host": "hk.example.com" },
+                        "max-early-data": 2560
+                    },
+                    "sni": "hk.example.com"
+                }
+            ]
+        }"#;
+        let nodes = parse_subscription_content(raw).expect("parse clash json");
+        assert_eq!(nodes.len(), 2);
+        assert_eq!(nodes[0].tag, "CN-VLESS");
+        assert_eq!(nodes[0].protocol, "vless");
+        assert!(nodes[0].ws_enabled);
+        assert_eq!(nodes[0].ws_path, "/ws");
+        assert_eq!(nodes[0].early_data_len, 2560);
+        assert_eq!(nodes[0].ws_host, "hk.example.com");
+        assert_eq!(nodes[0].sni, "hk.example.com");
+        assert_eq!(nodes[1].tag, "CN-Trojan");
+        assert_eq!(nodes[1].protocol, "trojan");
+        assert_eq!(nodes[1].password, "secret");
+        assert!(nodes[1].ws_enabled);
+        assert_eq!(nodes[1].ws_path, "/trojan-ws");
+        assert_eq!(nodes[1].early_data_len, 2560);
+        assert_eq!(nodes[1].ws_host, "hk.example.com");
+        assert_eq!(nodes[1].sni, "hk.example.com");
     }
 
     #[test]
