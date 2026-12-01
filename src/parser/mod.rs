@@ -154,18 +154,27 @@ proxies:
                     "skip-cert-verify": false
                 },
                 {
-                    "name": "unsupported-trojan",
+                    "name": "CN-Trojan-WS",
                     "type": "trojan",
-                    "server": "example.org",
+                    "server": "trojan.example.org",
                     "port": 443,
-                    "password": "pw"
+                    "password": "pw",
+                    "tls": true,
+                    "network": "ws",
+                    "ws-opts": {
+                        "path": "/trojan-ws",
+                        "headers": { "Host": "trojan.example.org" },
+                        "max-early-data": 2560
+                    },
+                    "servername": "sni.trojan.example.org",
+                    "skip-cert-verify": true
                 }
             ],
             "proxy-groups": [{"name": "Selector"}],
             "rules": ["MATCH,Selector"]
         }"#;
         let nodes = parse_subscription_content(raw).unwrap();
-        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].tag, "💦 1 - VLESS - Domain - 443");
         assert_eq!(nodes[0].protocol, "vless");
         assert!(nodes[0].ws_enabled);
@@ -173,5 +182,55 @@ proxies:
         assert_eq!(nodes[0].ws_host, "ws.example.org");
         assert_eq!(nodes[0].sni, "sni.example.org");
         assert_eq!(nodes[0].early_data_len, 2560);
+        // Trojan node is now supported
+        assert_eq!(nodes[1].tag, "CN-Trojan-WS");
+        assert_eq!(nodes[1].protocol, "trojan");
+        assert_eq!(nodes[1].password, "pw");
+        assert!(nodes[1].tls_enabled);
+        assert!(nodes[1].tls_insecure);
+        assert!(nodes[1].ws_enabled);
+        assert_eq!(nodes[1].ws_path, "/trojan-ws");
+        assert_eq!(nodes[1].ws_host, "trojan.example.org");
+        assert_eq!(nodes[1].sni, "sni.trojan.example.org");
+        assert_eq!(nodes[1].early_data_len, 2560);
+    }
+
+    #[test]
+    fn test_parse_trojan_share_uri() {
+        let uri = "trojan://pw%40word@trojan.example.com:443?sni=sni.example.com&allowinsecure=1&type=ws&path=%2Ftrojan%3Fed%3D2560&host=cdn.example.com#MyTrojan";
+        let nodes = parse_nodes_import(uri).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].protocol, "trojan");
+        assert_eq!(nodes[0].tag, "MyTrojan");
+        assert_eq!(nodes[0].server, "trojan.example.com");
+        assert_eq!(nodes[0].server_port, 443);
+        assert_eq!(nodes[0].password, "pw@word");
+        assert_eq!(nodes[0].sni, "sni.example.com");
+        assert!(nodes[0].tls_insecure);
+        assert!(nodes[0].ws_enabled);
+        assert_eq!(nodes[0].ws_path, "/trojan");
+        assert_eq!(nodes[0].ws_host, "cdn.example.com");
+        assert_eq!(nodes[0].early_data_len, 2560);
+    }
+
+    #[test]
+    fn test_parse_trojan_singbox_json() {
+        let raw = r#"{
+            "type": "trojan",
+            "tag": "sb-trojan",
+            "server": "sb.example.com",
+            "server_port": 443,
+            "password": "pw",
+            "tls": { "enabled": true, "server_name": "sb.example.com" },
+            "transport": { "type": "ws", "path": "/ws", "headers": { "Host": "sb.example.com" } }
+        }"#;
+        let nodes = parse_nodes_import(raw).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].protocol, "trojan");
+        assert_eq!(nodes[0].tag, "sb-trojan");
+        assert_eq!(nodes[0].password, "pw");
+        assert!(nodes[0].tls_enabled);
+        assert!(nodes[0].ws_enabled);
+        assert_eq!(nodes[0].ws_path, "/ws");
     }
 }
