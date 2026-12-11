@@ -229,6 +229,102 @@ default_uninstall() {
     fi
 }
 
+cleanup_legacy_zxproxy() {
+    _legacy_dir=$(printf '%s' "$DIR" | sed 's/uniproxy/zxproxy/g')
+    if [ -x "$_legacy_dir/zxproxy.sh" ]; then
+        /bin/sh "$_legacy_dir/zxproxy.sh" stop >/dev/null 2>&1 || true
+    fi
+
+    for _pidfile in /var/run/zxproxy-wd.pid /var/zxproxy-wd.pid /tmp/zxproxy-wd.pid; do
+        if [ -f "$_pidfile" ]; then
+            _p=$(cat "$_pidfile" 2>/dev/null)
+            [ -n "$_p" ] && kill "$_p" 2>/dev/null || true
+            rm -f "$_pidfile"
+        fi
+    done
+    rm -f /var/run/zxproxy.stop /var/zxproxy.stop /tmp/zxproxy.stop
+
+    if command -v pkill >/dev/null 2>&1; then
+        pkill -x zxproxy 2>/dev/null || true
+    elif command -v killall >/dev/null 2>&1; then
+        killall zxproxy 2>/dev/null || true
+    fi
+
+    command -v nft >/dev/null 2>&1 && nft delete table inet zxproxy >/dev/null 2>&1 || true
+    if command -v iptables >/dev/null 2>&1; then
+        for bin in iptables ip6tables; do
+            command -v "$bin" >/dev/null 2>&1 || continue
+            if $bin -t nat -L ZXPROXY -n >/dev/null 2>&1 || $bin -L ZXPROXY_FWD -n >/dev/null 2>&1 || $bin -L ZXPROXY_IN -n >/dev/null 2>&1; then
+                for iface_path in /sys/class/net/*; do
+                    iface=${iface_path##*/}
+                    [ "$iface" = "lo" ] && continue
+                    while $bin -t nat -D PREROUTING -i "$iface" -j ZXPROXY 2>/dev/null; do :; done
+                    while $bin -D FORWARD -i "$iface" -j ZXPROXY_FWD 2>/dev/null; do :; done
+                    while $bin -D INPUT -i "$iface" -j ZXPROXY_IN 2>/dev/null; do :; done
+                done
+                $bin -t nat -F ZXPROXY 2>/dev/null; $bin -t nat -X ZXPROXY 2>/dev/null
+                $bin -F ZXPROXY_FWD 2>/dev/null; $bin -X ZXPROXY_FWD 2>/dev/null
+                $bin -F ZXPROXY_IN 2>/dev/null; $bin -X ZXPROXY_IN 2>/dev/null
+            fi
+            if $bin -t nat -L ZXPROXY_OUT -n >/dev/null 2>&1; then
+                while $bin -t nat -D OUTPUT -j ZXPROXY_OUT 2>/dev/null; do :; done
+                $bin -t nat -F ZXPROXY_OUT 2>/dev/null; $bin -t nat -X ZXPROXY_OUT 2>/dev/null
+            fi
+            if $bin -L ZXPROXY_OUT_FWD -n >/dev/null 2>&1; then
+                while $bin -D OUTPUT -j ZXPROXY_OUT_FWD 2>/dev/null; do :; done
+                $bin -F ZXPROXY_OUT_FWD 2>/dev/null; $bin -X ZXPROXY_OUT_FWD 2>/dev/null
+            fi
+        done
+    fi
+
+    if [ -f /etc/rc.local ] && grep -q "zxproxy-autostart" /etc/rc.local 2>/dev/null; then
+        grep -v "zxproxy-autostart" /etc/rc.local > /etc/rc.local.tmp && mv /etc/rc.local.tmp /etc/rc.local
+        chmod +x /etc/rc.local
+    fi
+    if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -q "zxproxy-autostart"; then
+        crontab -l 2>/dev/null | grep -v "zxproxy-autostart" | crontab -
+    fi
+    if [ -n "${HOOK_FILE:-}" ] && [ -f "$HOOK_FILE" ] && grep -q "zxproxy-autostart" "$HOOK_FILE" 2>/dev/null; then
+        grep -v "zxproxy-autostart" "$HOOK_FILE" > "${HOOK_FILE}.tmp" || true
+        mv "${HOOK_FILE}.tmp" "$HOOK_FILE" && chmod +x "$HOOK_FILE" || rm -f "${HOOK_FILE}.tmp"
+    fi
+
+    if [ "$_legacy_dir" != "$DIR" ] && [ -d "$_legacy_dir" ]; then
+        rm -rf "$_legacy_dir"
+    fi
+}
+
+prompt_legacy_zxproxy() {
+    _legacy_dir=$(printf '%s' "$DIR" | sed 's/uniproxy/zxproxy/g')
+    _found=""
+    if [ "$_legacy_dir" != "$DIR" ] && [ -d "$_legacy_dir" ]; then
+        _found="$_found $_legacy_dir"
+    fi
+    if (command -v pgrep >/dev/null 2>&1 && pgrep -x zxproxy >/dev/null 2>&1) \
+        || [ -f /var/run/zxproxy-wd.pid ] || [ -f /var/zxproxy-wd.pid ] || [ -f /tmp/zxproxy-wd.pid ]; then
+        _found="$_found [running process]"
+    fi
+    if ([ -f /etc/rc.local ] && grep -q "zxproxy-autostart" /etc/rc.local 2>/dev/null) \
+        || (command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -q "zxproxy-autostart") \
+        || ([ -n "${HOOK_FILE:-}" ] && [ -f "$HOOK_FILE" ] && grep -q "zxproxy-autostart" "$HOOK_FILE" 2>/dev/null); then
+        _found="$_found [autostart hook]"
+    fi
+
+    [ -n "$_found" ] || return 0
+
+    echo "WARNING: Legacy zxproxy installation detected:$_found"
+    echo "Continuing will stop the legacy zxproxy service, clean its firewall rules and autostart hooks,"
+    echo "and permanently remove the legacy binary, script, and config files."
+    printf "Type 'yes' to confirm and continue: "
+    read -r _reply || _reply=""
+    if [ "$_reply" != "yes" ]; then
+        echo "Aborted. Legacy zxproxy installation was not modified." >&2
+        exit 1
+    fi
+    cleanup_legacy_zxproxy
+    echo "Legacy zxproxy removed."
+}
+
 case "$ACTION" in
     _watchdog)
         watchdog_loop ;;
@@ -238,6 +334,7 @@ case "$ACTION" in
             echo "[error] uniproxy binary not found (build with 'cargo build --release --locked' or place uniproxy in the same directory)" >&2
             exit 1
         }
+        prompt_legacy_zxproxy
         echo "Using binary: $SRC_BIN (target dir: $DIR)"
         mkdir -p "$DIR"
         [ "$ACTION" = "upgrade" ] && [ -x "$DIR/uniproxy.sh" ] && /bin/sh "$DIR/uniproxy.sh" stop || true
