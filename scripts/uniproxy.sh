@@ -290,6 +290,18 @@ cleanup_legacy_zxproxy() {
     fi
 
     if [ "$_legacy_dir" != "$DIR" ] && [ -d "$_legacy_dir" ]; then
+        mkdir -p "$DIR"
+        for _cfg in state.json sing-box-config.json; do
+            if [ -f "$_legacy_dir/$_cfg" ]; then
+                if [ ! -f "$DIR/$_cfg" ]; then
+                    cp -p "$_legacy_dir/$_cfg" "$DIR/$_cfg"
+                    echo "Migrated $_legacy_dir/$_cfg -> $DIR/$_cfg"
+                else
+                    cp -p "$_legacy_dir/$_cfg" "$DIR/${_cfg}.zxproxy.bak"
+                    echo "Kept existing $DIR/$_cfg; backed up legacy file to $DIR/${_cfg}.zxproxy.bak"
+                fi
+            fi
+        done
         rm -rf "$_legacy_dir"
     fi
 }
@@ -313,8 +325,10 @@ prompt_legacy_zxproxy() {
     [ -n "$_found" ] || return 0
 
     echo "WARNING: Legacy zxproxy installation detected:$_found"
-    echo "Continuing will stop the legacy zxproxy service, clean its firewall rules and autostart hooks,"
-    echo "and permanently remove the legacy binary, script, and config files."
+    echo "Continuing will:"
+    echo "  1. Migrate existing data (state.json, sing-box-config.json) to $DIR"
+    echo "  2. Stop legacy zxproxy service, clean its firewall rules and autostart hooks"
+    echo "  3. Remove legacy zxproxy binary, script, and directory"
     printf "Type 'yes' to confirm and continue: "
     read -r _reply || _reply=""
     if [ "$_reply" != "yes" ]; then

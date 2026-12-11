@@ -68,6 +68,7 @@ sudo /opt/uniproxy/uniproxy.sh uninstall       # 停止、清规则并彻底卸�
 ```
 
 > 二进制查找顺序：脚本同目录 `uniproxy` → `../target/release/uniproxy` → `./uniproxy` → `./target/release/uniproxy`。升级时请在新解压目录或源码根目录执行，勿在 `/opt/uniproxy` 内直接 `upgrade`。
+> 若系统此前安装过旧版 `zxproxy`，执行 `install` / `upgrade` 时会自动检测并提示（输入 `yes` 确认）：先将 `state.json`、`sing-box-config.json` 迁移至新目录，再停止旧服务、清理旧规则与残留文件。
 
 打开 `http://127.0.0.1:9090`（默认密码 `admin`）即可配置节点并开启透明代理。
 

@@ -231,6 +231,7 @@ jobs:
           \`\`\`
 
           > 控制台：\`http://127.0.0.1:9090\`（默认密码 \`admin\`）；\`sudo /opt/uniproxy/uniproxy.sh uninstall\` 一键卸载。
+          > 若系统此前安装过旧版 \`zxproxy\`，执行 \`install\` / \`upgrade\` 检测到残留后会提示输入 \`yes\`：自动迁移 \`state.json\` / \`sing-box-config.json\` 到新目录并清理旧版服务与文件。
           > 二进制查找顺序：脚本同目录 → \`../target/release/uniproxy\` → \`./uniproxy\`（升级请在新解压目录或源码根目录执行）。
 
           ### 特定设备 / 路由器（支持设备别名，均为小写）
