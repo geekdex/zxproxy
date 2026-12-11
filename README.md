@@ -1,14 +1,14 @@
-# ZXProxy
+# UniProxy
 
-**面向通用路由器与 Linux 的极致轻量透明分流代理。**
+**面向通用 Linux 与路由器的极致轻量透明分流代理。**
 
-> 名字源于作者最早自用的中兴路由器 **ZTE BE7200 Pro+（`ZXSLC SR7410`）**。如今已全面通用化：一份纯 Rust 静态单文件（~2.9 MB，内存 ~2–3 MB，零 `systemd` 依赖），专注**通用、轻量、高效**，既可跑在**任意 Linux 路由器**（中兴原厂固件、OpenWrt、双网口软路由），也可直接跑在 **Debian / Ubuntu 等普通 Linux** 上。
+> 前身为 `ZXProxy`（最早源自作者自用的硬件路由器折腾项目），现已全面通用化并更名为 **UniProxy**：一份纯 Rust 静态单文件（~2.9 MB，内存 ~2–3 MB，零 `systemd` 依赖），专注**通用、轻量、高效**，既可直接跑在 **Debian / Ubuntu 等普通 Linux 主机或网关**，也可跑在 **OpenWrt、双网口软路由或特定原厂固件路由器**上。
 
 ---
 
 ## 后台预览
 
-![ZXProxy 控制台首页](homepage.png)
+![UniProxy 控制台首页](homepage.png)
 
 ---
 
@@ -26,9 +26,9 @@
 
 ```mermaid
 flowchart LR
-    APP["本机应用 / 局域网设备"] -->|"UDP 53"| DNS["zxproxy DNS (:15353)"]
+    APP["本机应用 / 局域网设备"] -->|"UDP 53"| DNS["uniproxy DNS (:15353)"]
     DNS -->|"直连域名 → 上游真实 IP"| DIRECT["内核直连 / 路由器 NPU 硬件转发 (0% CPU)"]
-    DNS -->|"代理域名 → Fake-IP (198.19.240.x)"| TPROXY["zxproxy 透明代理 (:12345)"]
+    DNS -->|"代理域名 → Fake-IP (198.19.240.x)"| TPROXY["uniproxy 透明代理 (:12345)"]
     APP -->|"直连 IP"| DIRECT
     APP -->|"Fake-IP / 代理 CIDR (TCP)"| TPROXY --> OUT["VLESS / Trojan / SS / Hy2 / OVPN / SOCKS5 / HTTP"]
     APP -.->|"手动代理 (后台按需开启 :2334)"| TPROXY
@@ -49,42 +49,49 @@ flowchart LR
 cargo build --release --locked
 ```
 
-#### 2. 安装 / 升级 / 卸载（统一脚本 [scripts/zxproxy.sh](scripts/zxproxy.sh)）
+#### 2. 安装 / 升级 / 卸载（统一脚本 [scripts/uniproxy.sh](scripts/uniproxy.sh)）
 
-脚本会自动检测 `root` 权限与 `iptables` / `nft` 工具链，默认部署到 `/opt/zxproxy`：
+脚本会自动检测 `root` 权限与 `iptables` / `nft` 工具链；不传设备别名时默认按通用 Linux 安装到 `/opt/uniproxy`：
 
 ```bash
 # 安装并启动
-sudo ./scripts/zxproxy.sh install
+sudo ./scripts/uniproxy.sh install
 
 # 升级（原子替换二进制，完整保留 state.json 配置）
-sudo ./scripts/zxproxy.sh upgrade
+sudo ./scripts/uniproxy.sh upgrade
 
 # 常用运维
-sudo /opt/zxproxy/zxproxy.sh status          # 查看状态
-sudo /opt/zxproxy/zxproxy.sh autostart       # 配置开机自启（rc.local / crontab）
-sudo /opt/zxproxy/zxproxy.sh reset-password  # 重置后台密码为 admin
-sudo /opt/zxproxy/zxproxy.sh uninstall       # 停止、清规则并彻底卸载
+sudo /opt/uniproxy/uniproxy.sh status          # 查看状态
+sudo /opt/uniproxy/uniproxy.sh autostart       # 配置开机自启（rc.local / crontab）
+sudo /opt/uniproxy/uniproxy.sh reset-password  # 重置后台密码为 admin
+sudo /opt/uniproxy/uniproxy.sh uninstall       # 停止、清规则并彻底卸载
 ```
 
-> 二进制查找顺序：脚本同目录 `zxproxy` → `../target/release/zxproxy` → `./zxproxy` → `./target/release/zxproxy`。升级时请在新解压目录或源码根目录执行，勿在 `/opt/zxproxy` 内直接 `upgrade`。
+> 二进制查找顺序：脚本同目录 `uniproxy` → `../target/release/uniproxy` → `./uniproxy` → `./target/release/uniproxy`。升级时请在新解压目录或源码根目录执行，勿在 `/opt/uniproxy` 内直接 `upgrade`。
 
 打开 `http://127.0.0.1:9090`（默认密码 `admin`）即可配置节点并开启透明代理。
 
 ---
 
-### 二、中兴路由器（特殊目录与离线部署说明）
+### 二、特定设备 / 路由器（`scripts/devices/`）
 
-> 因中兴原厂固件自带 `wget` 残缺，无法直接走 HTTPS 下载，需在本机交叉编译后通过 SSH 离线推送。使用前请先开启路由器持久化 SSH（参考 [ZTE-WenTian-SR7410-telnet-ssh](https://github.com/geekdex/ZTE-WenTian-SR7410-telnet-ssh)）。
+`scripts/uniproxy.sh` 是唯一入口脚本，支持传入小写设备别名自动加载 `scripts/devices/<device>.sh` 配置（仅定义安装目录、PID 路径与自启钩子，无重复逻辑）：
 
-#### 已验证型号与特殊目录差异
+| 设备别名（小写） | 适用机型 / 系统 | 默认安装目录 | 自启方式 / 钩子 |
+| :--- | :--- | :--- | :--- |
+| `openwrt` | OpenWrt 通用设备 | `/etc/uniproxy` | `/etc/init.d/uniproxy`（或 `/etc/rc.local`） |
+| `sr7410` | 中兴问天 BE7200 Pro+ (`ZXSLC SR7410`) | `/Plugin/uniproxy` | `/Plugin/dlspeed_rt/dlspeed_monitor.sh` |
+| `sr6211` | 中兴 AX5400 Pro+ (`SR6211`) | `/status/uniproxy` | `/owdptsplugin/bin/owdpts/start.sh` |
 
-| 型号                                | 安装目录          | 自启钩子 / 备注                                                 |
-| :---------------------------------- | :---------------- | :-------------------------------------------------------------- |
-| **中兴问天 BE7200 Pro+ (`SR7410`)** | `/Plugin/zxproxy` | 自动写入 `/Plugin/dlspeed_rt/dlspeed_monitor.sh`                |
-| **中兴 AX5400 Pro+ (`SR6211`)**     | `/status/zxproxy` | 无 `/Plugin` 分区，自动写入 `/owdptsplugin/bin/owdpts/start.sh` |
+```bash
+# 通过统一入口传入设备别名（不传动作时默认执行 install）
+./scripts/uniproxy.sh openwrt
+./scripts/uniproxy.sh openwrt install
+./scripts/uniproxy.sh openwrt upgrade
+```
 
 > AP/桥接模式下不建议开启全局透明代理，建议使用后台开启 `:2334` 手动代理。
+> 若路由器固件（如中兴原厂固件）自带 `wget` 残缺、无法直接走 HTTPS 下载，可在本机交叉编译后通过 SSH 离线推送（开启持久化 SSH 可参考 [ZTE-WenTian-SR7410-telnet-ssh](https://github.com/geekdex/ZTE-WenTian-SR7410-telnet-ssh)）。
 
 #### 1. 交叉编译（`aarch64-unknown-linux-musl`）
 
@@ -97,21 +104,23 @@ AR_aarch64_unknown_linux_musl=aarch64-linux-gnu-ar \
 cargo build --release --locked --target aarch64-unknown-linux-musl
 ```
 
-#### 2. 首次安装（`SR6211` 请将 `/Plugin/zxproxy` 替换为 `/status/zxproxy`）
+#### 2. 离线 SSH 推送（以 `sr7410` 为例，`sr6211` 请将 `/Plugin/uniproxy` 替换为 `/status/uniproxy` 并使用 `scripts/devices/sr6211.sh`）
 
 ```bash
-ssh sr7410 'mkdir -p /Plugin/zxproxy && cat > /Plugin/zxproxy/zxproxy && chmod +x /Plugin/zxproxy/zxproxy' < target/aarch64-unknown-linux-musl/release/zxproxy
-ssh sr7410 'cat > /Plugin/zxproxy/zxproxy.sh && chmod +x /Plugin/zxproxy/zxproxy.sh' < scripts/zxproxy.sh
-ssh sr7410 '/Plugin/zxproxy/zxproxy.sh start && /Plugin/zxproxy/zxproxy.sh autostart'
+ssh sr7410 'mkdir -p /Plugin/uniproxy && cat > /Plugin/uniproxy/uniproxy && chmod +x /Plugin/uniproxy/uniproxy' < target/aarch64-unknown-linux-musl/release/uniproxy
+ssh sr7410 'cat > /Plugin/uniproxy/uniproxy.sh && chmod +x /Plugin/uniproxy/uniproxy.sh' < scripts/uniproxy.sh
+ssh sr7410 'cat > /Plugin/uniproxy/device.sh' < scripts/devices/sr7410.sh
+ssh sr7410 '/Plugin/uniproxy/uniproxy.sh start && /Plugin/uniproxy/uniproxy.sh autostart'
 ```
 
 #### 3. 升级更新（保留 `state.json`）
 
 ```bash
-ssh sr7410 '/Plugin/zxproxy/zxproxy.sh stop'
-ssh sr7410 'cat > /Plugin/zxproxy/zxproxy.new && chmod +x /Plugin/zxproxy/zxproxy.new && mv /Plugin/zxproxy/zxproxy.new /Plugin/zxproxy/zxproxy' < target/aarch64-unknown-linux-musl/release/zxproxy
-ssh sr7410 'cat > /Plugin/zxproxy/zxproxy.sh && chmod +x /Plugin/zxproxy/zxproxy.sh' < scripts/zxproxy.sh
-ssh sr7410 '/Plugin/zxproxy/zxproxy.sh start && /Plugin/zxproxy/zxproxy.sh status'
+ssh sr7410 '/Plugin/uniproxy/uniproxy.sh stop'
+ssh sr7410 'cat > /Plugin/uniproxy/uniproxy.new && chmod +x /Plugin/uniproxy/uniproxy.new && mv /Plugin/uniproxy/uniproxy.new /Plugin/uniproxy/uniproxy' < target/aarch64-unknown-linux-musl/release/uniproxy
+ssh sr7410 'cat > /Plugin/uniproxy/uniproxy.sh && chmod +x /Plugin/uniproxy/uniproxy.sh' < scripts/uniproxy.sh
+ssh sr7410 'cat > /Plugin/uniproxy/device.sh' < scripts/devices/sr7410.sh
+ssh sr7410 '/Plugin/uniproxy/uniproxy.sh start && /Plugin/uniproxy/uniproxy.sh status'
 ```
 
 浏览器打开 `http://192.168.0.1:9090`（默认密码 `admin`）即可管理。

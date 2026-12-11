@@ -518,7 +518,7 @@ pub async fn test_node_target_latency(
         TargetProbeMode::Http => {
             let host_hdr = format_http_host_header(target);
             let req = format!(
-                "HEAD / HTTP/1.1\r\nHost: {}\r\nUser-Agent: zxproxy/1.0\r\nConnection: close\r\n\r\n",
+                "HEAD / HTTP/1.1\r\nHost: {}\r\nUser-Agent: uniproxy/1.0\r\nConnection: close\r\n\r\n",
                 host_hdr
             );
             stream

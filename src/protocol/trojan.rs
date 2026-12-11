@@ -208,16 +208,16 @@ mod tests {
     async fn test_live_trojan_tls_and_ws_via_env() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-        let tls_port: u16 = std::env::var("ZXPROXY_TEST_TROJAN_TLS_PORT")
-            .expect("ZXPROXY_TEST_TROJAN_TLS_PORT")
+        let tls_port: u16 = std::env::var("UNIPROXY_TEST_TROJAN_TLS_PORT")
+            .expect("UNIPROXY_TEST_TROJAN_TLS_PORT")
             .parse()
             .expect("valid tls port");
-        let ws_port: u16 = std::env::var("ZXPROXY_TEST_TROJAN_WS_PORT")
-            .expect("ZXPROXY_TEST_TROJAN_WS_PORT")
+        let ws_port: u16 = std::env::var("UNIPROXY_TEST_TROJAN_WS_PORT")
+            .expect("UNIPROXY_TEST_TROJAN_WS_PORT")
             .parse()
             .expect("valid ws port");
         let password =
-            std::env::var("ZXPROXY_TEST_TROJAN_PASSWORD").expect("ZXPROXY_TEST_TROJAN_PASSWORD");
+            std::env::var("UNIPROXY_TEST_TROJAN_PASSWORD").expect("UNIPROXY_TEST_TROJAN_PASSWORD");
 
         // Local TCP echo/HTTP target so the standalone Trojan server relays locally.
         let target_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -126,7 +126,7 @@ fn build_h3_auth_frame(password: &str) -> Vec<u8> {
     // Hysteria2 auth headers
     encode_qpack_literal("hysteria-auth", password, &mut qpack);
     encode_qpack_literal("hysteria-cc-rx", "0", &mut qpack);
-    encode_qpack_literal("hysteria-padding", "zxproxy0123456789", &mut qpack);
+    encode_qpack_literal("hysteria-padding", "uniproxy0123456789", &mut qpack);
 
     let mut frame = Vec::with_capacity(qpack.len() + 8);
     encode_quic_varint(0x01, &mut frame); // HEADERS frame type
@@ -583,7 +583,7 @@ async fn open_hy2_tcp_stream(
     encode_quic_varint(HY2_TCP_REQ_ID, &mut req);
     encode_quic_varint(addr_str.len() as u64, &mut req);
     req.extend_from_slice(addr_str.as_bytes());
-    let pad = b"zxproxy-pad";
+    let pad = b"uniproxy-pad";
     encode_quic_varint(pad.len() as u64, &mut req);
     req.extend_from_slice(pad);
 

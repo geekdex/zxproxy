@@ -1,5 +1,5 @@
 const METRICS_WINDOW_MS = 5 * 60 * 1000;
-const METRICS_STORAGE_KEY = 'zxproxy_metrics_v1';
+const METRICS_STORAGE_KEY = 'uniproxy_metrics_v1';
 let METRICS_HISTORY = [];
 let CHART_HOVER = {active: false, clientX: 0, chartId: null};
 let CHART_METAS = {};
@@ -450,8 +450,8 @@ function renderDashboard(s) {
   renderRecentConns(s);
 }
 
-const CONN_LIMIT_STORAGE_KEY = 'zxproxy_conn_limit';
-const CONN_LOGS_STORAGE_KEY = 'zxproxy_conn_logs_v1';
+const CONN_LIMIT_STORAGE_KEY = 'uniproxy_conn_limit';
+const CONN_LOGS_STORAGE_KEY = 'uniproxy_conn_logs_v1';
 const VALID_CONN_LIMITS = [10, 20, 50, 100];
 let CONN_LOG_LIMIT = loadConnLimit();
 let LOGS_PAUSED = false;

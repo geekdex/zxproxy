@@ -1,10 +1,10 @@
 let DOMAIN_GROUPS_DIRTY = false;
-let DG_VIEW_MODE = getViewMode('zxproxy_dg_view');
+let DG_VIEW_MODE = getViewMode('uniproxy_dg_view');
 let DG_PAGE = 1;
-let DG_PAGE_SIZE = getPageSize('zxproxy_dg_page_size', 20);
+let DG_PAGE_SIZE = getPageSize('uniproxy_dg_page_size', 20);
 
 function setDgViewMode(mode) {
-  DG_VIEW_MODE = saveViewMode('zxproxy_dg_view', mode);
+  DG_VIEW_MODE = saveViewMode('uniproxy_dg_view', mode);
   renderDomainGroups(STATE);
 }
 function setDgPage(p) {
@@ -12,7 +12,7 @@ function setDgPage(p) {
   renderDomainGroups(STATE);
 }
 function setDgPageSize(sz) {
-  DG_PAGE_SIZE = savePageSize('zxproxy_dg_page_size', sz, 20);
+  DG_PAGE_SIZE = savePageSize('uniproxy_dg_page_size', sz, 20);
   DG_PAGE = 1;
   renderDomainGroups(STATE);
 }

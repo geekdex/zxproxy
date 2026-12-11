@@ -1,9 +1,9 @@
-let OG_VIEW_MODE = getViewMode('zxproxy_og_view');
+let OG_VIEW_MODE = getViewMode('uniproxy_og_view');
 let OG_PAGE = 1;
-let OG_PAGE_SIZE = getPageSize('zxproxy_og_page_size', 20);
+let OG_PAGE_SIZE = getPageSize('uniproxy_og_page_size', 20);
 
 function setOgViewMode(mode) {
-  OG_VIEW_MODE = saveViewMode('zxproxy_og_view', mode);
+  OG_VIEW_MODE = saveViewMode('uniproxy_og_view', mode);
   renderOutboundGroups(STATE);
 }
 function setOgPage(p) {
@@ -11,7 +11,7 @@ function setOgPage(p) {
   renderOutboundGroups(STATE);
 }
 function setOgPageSize(sz) {
-  OG_PAGE_SIZE = savePageSize('zxproxy_og_page_size', sz, 20);
+  OG_PAGE_SIZE = savePageSize('uniproxy_og_page_size', sz, 20);
   OG_PAGE = 1;
   renderOutboundGroups(STATE);
 }

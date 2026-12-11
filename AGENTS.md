@@ -1,15 +1,15 @@
-# ZXProxy 仓库说明
+# UniProxy 仓库说明
 
 ## 工作背景
 
-ZXProxy 是面向通用 Linux（普通主机、企业级高并发网关）及家庭路由器（如算力受限的中兴 BE7200 Pro+ / SR7410 等 ARM64 嵌入式设备）的 Rust 高性能透明代理与分流网关，提供四个网络入口：
+UniProxy 是面向通用 Linux（普通主机、企业级高并发网关）及家庭路由器（如 OpenWrt 及算力受限的 ARM64 嵌入式设备）的 Rust 高性能透明代理与分流网关，提供四个网络入口：
 
 - 端口 `2334`：TCP/SOCKS5/HTTP 混合代理（默认关闭，可在控制台按需启停）；
 - 端口 `12345`：透明 TCP 代理；
 - 端口 `15353`：DNS 服务；
 - 端口 `9090`：仅允许局域网 IPv4 访问的 Web 管理控制台。
 
-在路由器上通常部署于 `/Plugin/zxproxy/` 并由 `scripts/zxproxy.sh` 守护；在通用 Linux / 企业网关上通过 `OUTPUT` + `SO_MARK` 或 `PREROUTING` 自动适配 `nftables` 与 `iptables`。项目不引入外部重型 Web 框架，而是通过 Tokio listener、内置轻量 HTTP 解析器与 Askama 编译期模板提供管理界面。
+在通用 Linux 上默认部署于 `/opt/uniproxy/` 并由 `scripts/uniproxy.sh` 守护，特定路由器机型脚本位于 `scripts/devices/`（如 `openwrt`、`sr7410`、`sr6211`）；在通用 Linux / 企业网关上通过 `OUTPUT` + `SO_MARK` 或 `PREROUTING` 自动适配 `nftables` 与 `iptables`。项目不引入外部重型 Web 框架，而是通过 Tokio listener、内置轻量 HTTP 解析器与 Askama 编译期模板提供管理界面。
 
 ## 核心工程原则（必须严格遵守）
 
@@ -48,7 +48,7 @@ AR_aarch64_unknown_linux_musl=aarch64-linux-gnu-ar \
 cargo build --release --locked --target aarch64-unknown-linux-musl
 ```
 
-发布产物位于 `target/aarch64-unknown-linux-musl/release/zxproxy`。`.cargo/config.toml` 使用 `rust-lld`；交叉编译时只通过 `aarch64-linux-gnu-gcc/ar` 编译 `ring` 等原生 C 依赖，不设置目标链接器覆盖。
+发布产物位于 `target/aarch64-unknown-linux-musl/release/uniproxy`。`.cargo/config.toml` 使用 `rust-lld`；交叉编译时只通过 `aarch64-linux-gnu-gcc/ar` 编译 `ring` 等原生 C 依赖，不设置目标链接器覆盖。
 
 名称包含 `live` 或 `test_live` 的网络测试默认被忽略，可能需要外部服务器及环境变量；日常本地验证不应启用这些测试。CI 发布流程只在 release、`v*` 标签或手动触发时交叉编译，不会运行测试套件。
 
@@ -96,6 +96,6 @@ cargo build --release --locked --target aarch64-unknown-linux-musl
 ## 路由器与网关安全约定
 
 - 透明代理启动时必须保持干净状态：`main` 会在监听前禁用已有透明代理规则；重启和开机时默认关闭透明代理。
-- 增加或修改 iptables 链时，确保 `sys::disable_tproxy` 与 `scripts/zxproxy.sh` 的清理逻辑保持一致；进程异常退出或 watchdog 退出时必须恢复原厂 DNS/FFE/直连状态。
-- 普通开发机不要直接执行路由器生命周期脚本。部署脚本 `scripts/zxproxy.sh`依赖固定的 `/Plugin/zxproxy`、`/var`、`br0` 和中兴专有路径。
+- 增加或修改 iptables 链时，确保 `sys::disable_tproxy` 与 `scripts/uniproxy.sh`、`scripts/devices/*.sh` 的清理逻辑保持一致；进程异常退出或 watchdog 退出时必须恢复原厂 DNS/FFE/直连状态。
+- 普通开发机不要直接执行路由器设备脚本（`scripts/devices/*.sh`）。特定设备脚本依赖对应固件的固定路径（如 `/Plugin/uniproxy`、`/status/uniproxy`、`/etc/init.d` 等）。
 - 修改透明代理配置或 CIDR 路由时，同时核对 IPv4 和 IPv6 两套行为。

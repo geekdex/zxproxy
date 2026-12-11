@@ -1,10 +1,10 @@
 let IP_GROUPS_DIRTY = false;
-let IG_VIEW_MODE = getViewMode('zxproxy_ig_view');
+let IG_VIEW_MODE = getViewMode('uniproxy_ig_view');
 let IG_PAGE = 1;
-let IG_PAGE_SIZE = getPageSize('zxproxy_ig_page_size', 20);
+let IG_PAGE_SIZE = getPageSize('uniproxy_ig_page_size', 20);
 
 function setIgViewMode(mode) {
-  IG_VIEW_MODE = saveViewMode('zxproxy_ig_view', mode);
+  IG_VIEW_MODE = saveViewMode('uniproxy_ig_view', mode);
   renderIpGroups(STATE);
 }
 function setIgPage(p) {
@@ -12,7 +12,7 @@ function setIgPage(p) {
   renderIpGroups(STATE);
 }
 function setIgPageSize(sz) {
-  IG_PAGE_SIZE = savePageSize('zxproxy_ig_page_size', sz, 20);
+  IG_PAGE_SIZE = savePageSize('uniproxy_ig_page_size', sz, 20);
   IG_PAGE = 1;
   renderIpGroups(STATE);
 }

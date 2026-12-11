@@ -216,14 +216,14 @@ async function api(url, opts = {}) {
 }
 
 function getTheme() {
-  try { return localStorage.getItem('zxproxy_theme') === 'dark' ? 'dark' : 'light'; }
+  try { return localStorage.getItem('uniproxy_theme') === 'dark' ? 'dark' : 'light'; }
   catch { return 'light'; }
 }
 function applyTheme(t) {
   const isDark = t === 'dark';
   if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.removeAttribute('data-theme');
-  try { localStorage.setItem('zxproxy_theme', isDark ? 'dark' : 'light'); } catch {}
+  try { localStorage.setItem('uniproxy_theme', isDark ? 'dark' : 'light'); } catch {}
   document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
     btn.textContent = isDark ? '☀️ 亮色' : '🌙 暗色';
   });
@@ -262,7 +262,7 @@ document.addEventListener('keydown', e => {
 
 function getPollMs() {
   try {
-    const v = parseInt(localStorage.getItem('zxproxy_poll_ms') || '5000', 10);
+    const v = parseInt(localStorage.getItem('uniproxy_poll_ms') || '5000', 10);
     return VALID_POLL_MS.includes(v) ? v : 5000;
   } catch { return 5000; }
 }
@@ -273,7 +273,7 @@ function syncPollSelect() {
 function onPollIntervalChange(val) {
   const v = parseInt(val, 10);
   POLL_MS = VALID_POLL_MS.includes(v) ? v : 5000;
-  try { localStorage.setItem('zxproxy_poll_ms', String(POLL_MS)); } catch {}
+  try { localStorage.setItem('uniproxy_poll_ms', String(POLL_MS)); } catch {}
   scheduleNextPoll();
 }
 function stopPolling() {
@@ -431,7 +431,7 @@ async function submitPwChange() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-const GITHUB_REPO = 'geekdex/zxproxy';
+const GITHUB_REPO = 'geekdex/uniproxy';
 
 function openVersionModal() {
   openModal('modal-version');

@@ -129,7 +129,7 @@ fn apply_tproxy_rules(state: &AppState) -> Result<(), String> {
     )
 }
 
-const SESSION_COOKIE_NAME: &str = "zxproxy_sid";
+const SESSION_COOKIE_NAME: &str = "uniproxy_sid";
 
 #[derive(Serialize)]
 struct NodeView {
@@ -2253,7 +2253,7 @@ mod tests {
 
     #[test]
     fn test_extract_session_cookie() {
-        let headers = "GET / HTTP/1.1\r\nHost: localhost\r\nCookie: foo=bar; zxproxy_sid=tok123; baz=1\r\n\r\n";
+        let headers = "GET / HTTP/1.1\r\nHost: localhost\r\nCookie: foo=bar; uniproxy_sid=tok123; baz=1\r\n\r\n";
         assert_eq!(extract_session_cookie(headers).as_deref(), Some("tok123"));
         assert_eq!(extract_session_cookie("GET / HTTP/1.1\r\n\r\n"), None);
     }

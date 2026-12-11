@@ -1,9 +1,9 @@
-let SUB_VIEW_MODE = getViewMode('zxproxy_sub_view');
+let SUB_VIEW_MODE = getViewMode('uniproxy_sub_view');
 let SUB_PAGE = 1;
-let SUB_PAGE_SIZE = getPageSize('zxproxy_sub_page_size', 20);
+let SUB_PAGE_SIZE = getPageSize('uniproxy_sub_page_size', 20);
 
 function setSubViewMode(mode) {
-  SUB_VIEW_MODE = saveViewMode('zxproxy_sub_view', mode);
+  SUB_VIEW_MODE = saveViewMode('uniproxy_sub_view', mode);
   renderSubscriptions(STATE);
 }
 function setSubPage(p) {
@@ -11,7 +11,7 @@ function setSubPage(p) {
   renderSubscriptions(STATE);
 }
 function setSubPageSize(sz) {
-  SUB_PAGE_SIZE = savePageSize('zxproxy_sub_page_size', sz, 20);
+  SUB_PAGE_SIZE = savePageSize('uniproxy_sub_page_size', sz, 20);
   SUB_PAGE = 1;
   renderSubscriptions(STATE);
 }

@@ -152,7 +152,7 @@ mod tests {
     #[test]
     fn test_load_singbox_config_sample() {
         let mut path = std::env::temp_dir();
-        path.push(format!("zxproxy_sb_cfg_{}.json", std::process::id()));
+        path.push(format!("uniproxy_sb_cfg_{}.json", std::process::id()));
         let sample = r#"{
             "dns": {
                 "servers": [
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn test_save_and_load_state_atomic_roundtrip() {
         let mut path = std::env::temp_dir();
-        path.push(format!("zxproxy_test_state_{}.json", std::process::id()));
+        path.push(format!("uniproxy_test_state_{}.json", std::process::id()));
         let saved = SavedState {
             active_node_tag: "N1".into(),
             nodes: vec![],
@@ -257,7 +257,7 @@ mod tests {
 
         let mut path = std::env::temp_dir();
         path.push(format!(
-            "zxproxy_test_sub_userinfo_{}.json",
+            "uniproxy_test_sub_userinfo_{}.json",
             std::process::id()
         ));
 
@@ -346,9 +346,9 @@ mod tests {
 
     #[test]
     fn test_load_singbox_config_errors() {
-        assert!(load_singbox_config("/nonexistent/zxproxy_missing.json").is_err());
+        assert!(load_singbox_config("/nonexistent/uniproxy_missing.json").is_err());
         let mut path = std::env::temp_dir();
-        path.push(format!("zxproxy_bad_cfg_{}.json", std::process::id()));
+        path.push(format!("uniproxy_bad_cfg_{}.json", std::process::id()));
         fs::write(&path, "{not valid json").unwrap();
         assert!(load_singbox_config(&path).is_err());
         let _ = fs::remove_file(&path);
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn test_load_singbox_config_or_empty() {
-        let cfg = load_singbox_config_or_empty("/nonexistent/zxproxy_missing.json")
+        let cfg = load_singbox_config_or_empty("/nonexistent/uniproxy_missing.json")
             .expect("missing config should fall back to empty");
         assert!(cfg.nodes.is_empty());
         assert!(cfg.domain_groups.is_empty());
@@ -364,7 +364,7 @@ mod tests {
 
         let mut path = std::env::temp_dir();
         path.push(format!(
-            "zxproxy_bad_cfg_or_empty_{}.json",
+            "uniproxy_bad_cfg_or_empty_{}.json",
             std::process::id()
         ));
         fs::write(&path, "{not valid json").unwrap();

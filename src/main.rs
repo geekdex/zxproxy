@@ -13,8 +13,8 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use tokio::net::{TcpListener, UdpSocket};
 
-pub const VERSION: &str = env!("ZXPROXY_VERSION");
-pub const RELEASE_TIME: &str = env!("ZXPROXY_RELEASE_TIME");
+pub const VERSION: &str = env!("UNIPROXY_VERSION");
+pub const RELEASE_TIME: &str = env!("UNIPROXY_RELEASE_TIME");
 
 const MAX_PORT_BIND_RETRIES: u16 = 10;
 
@@ -175,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    // CLI helper: clean up any leftover ZXPROXY iptables rules and exit
+    // CLI helper: clean up any leftover UNIPROXY iptables rules and exit
     if args.iter().any(|a| a == "--cleanup") {
         let lan_arg = parse_arg(&args, "--lan-if", "");
         let lan_opt = sys::detect_tproxy_lan_if(if lan_arg.is_empty() {
@@ -184,7 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(lan_arg.as_str())
         });
         sys::cleanup_all_tproxy(lan_opt.as_deref());
-        println!("[sys] cleaned up all ZXPROXY transparent proxy rules");
+        println!("[sys] cleaned up all UNIPROXY transparent proxy rules");
         return Ok(());
     }
 

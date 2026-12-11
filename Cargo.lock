@@ -1172,6 +1172,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
+name = "uniproxy"
+version = "0.0.0-dev"
+dependencies = [
+ "aes",
+ "askama",
+ "base64",
+ "blake3",
+ "cbc",
+ "ctr",
+ "getrandom 0.2.17",
+ "libc",
+ "md-5",
+ "ml-dsa",
+ "ml-kem",
+ "quinn",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "smoltcp",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots 0.26.11",
+ "x25519-dalek",
+]
+
+[[package]]
 name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1386,31 +1414,3 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[package]]
-name = "zxproxy"
-version = "0.0.0-dev"
-dependencies = [
- "aes",
- "askama",
- "base64",
- "blake3",
- "cbc",
- "ctr",
- "getrandom 0.2.17",
- "libc",
- "md-5",
- "ml-dsa",
- "ml-kem",
- "quinn",
- "ring",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "smoltcp",
- "tokio",
- "tokio-rustls",
- "webpki-roots 0.26.11",
- "x25519-dalek",
-]

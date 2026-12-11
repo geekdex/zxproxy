@@ -97,20 +97,21 @@ jobs:
       - name: Verify & package release archive
         run: |
           set -eux
-          BINARY="target/${{ matrix.target }}/release/zxproxy"
+          BINARY="target/${{ matrix.target }}/release/uniproxy"
           file "${BINARY}"
           readelf -h "${BINARY}" | grep -E 'Class|Machine|Type'
           ls -lh "${BINARY}"
 
           TAG="${RELEASE_TAG}"
-          ARCHIVE="zxproxy-${TAG}-${{ matrix.target }}.tar.gz"
+          ARCHIVE="uniproxy-${TAG}-${{ matrix.target }}.tar.gz"
 
-          mkdir -p dist/stage
-          cp "${BINARY}" dist/stage/zxproxy
-          cp scripts/zxproxy.sh dist/stage/zxproxy.sh
-          chmod +x dist/stage/zxproxy dist/stage/zxproxy.sh
+          mkdir -p dist/stage/devices
+          cp "${BINARY}" dist/stage/uniproxy
+          cp scripts/uniproxy.sh dist/stage/uniproxy.sh
+          cp scripts/devices/*.sh dist/stage/devices/
+          chmod +x dist/stage/uniproxy dist/stage/uniproxy.sh dist/stage/devices/*.sh
 
-          tar -czf "dist/${ARCHIVE}" -C dist/stage zxproxy zxproxy.sh
+          tar -czf "dist/${ARCHIVE}" -C dist/stage uniproxy uniproxy.sh devices
           (cd dist && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256")
           ls -lh dist/
 
@@ -164,8 +165,8 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${RELEASE_TAG}"
-          AMD64_ARCHIVE="zxproxy-${TAG}-x86_64-unknown-linux-musl.tar.gz"
-          ARM64_ARCHIVE="zxproxy-${TAG}-aarch64-unknown-linux-musl.tar.gz"
+          AMD64_ARCHIVE="uniproxy-${TAG}-x86_64-unknown-linux-musl.tar.gz"
+          ARM64_ARCHIVE="uniproxy-${TAG}-aarch64-unknown-linux-musl.tar.gz"
           EXISTING_BODY="dist/existing_body.md"
           FINAL_NOTES="dist/release_notes.md"
 
@@ -181,13 +182,13 @@ jobs:
           path = sys.argv[1]
           text = open(path, "r", encoding="utf-8").read()
           text = re.sub(
-              r"\n*---\n*<!-- zxproxy-install-start -->.*?<!-- zxproxy-install-end -->\s*",
+              r"\n*---\n*<!-- uniproxy-install-start -->.*?<!-- uniproxy-install-end -->\s*",
               "",
               text,
               flags=re.DOTALL,
           )
           text = re.sub(
-              r"<!-- zxproxy-install-start -->.*?<!-- zxproxy-install-end -->\s*",
+              r"<!-- uniproxy-install-start -->.*?<!-- uniproxy-install-end -->\s*",
               "",
               text,
               flags=re.DOTALL,
@@ -216,7 +217,7 @@ jobs:
           fi
 
           cat >> "${FINAL_NOTES}" <<EOF
-          <!-- zxproxy-install-start -->
+          <!-- uniproxy-install-start -->
           ## 快速安装
 
           - **通用 Linux (amd64)**：\`${AMD64_ARCHIVE}\`
@@ -225,34 +226,45 @@ jobs:
           ### 通用 Linux（Debian / Ubuntu 等，无需 systemd）
 
           \`\`\`bash
-          tar -xzf zxproxy-${TAG}-<arch>-unknown-linux-musl.tar.gz
-          sudo ./zxproxy.sh install   # 升级执行: sudo ./zxproxy.sh upgrade
+          tar -xzf uniproxy-${TAG}-<arch>-unknown-linux-musl.tar.gz
+          sudo ./uniproxy.sh install   # 升级执行: sudo ./uniproxy.sh upgrade
           \`\`\`
 
-          > 控制台：\`http://127.0.0.1:9090\`（默认密码 \`admin\`）；\`sudo /opt/zxproxy/zxproxy.sh uninstall\` 一键卸载。
-          > 二进制查找顺序：脚本同目录 → \`../target/release/zxproxy\` → \`./zxproxy\`（升级请在新解压目录或源码根目录执行）。
+          > 控制台：\`http://127.0.0.1:9090\`（默认密码 \`admin\`）；\`sudo /opt/uniproxy/uniproxy.sh uninstall\` 一键卸载。
+          > 二进制查找顺序：脚本同目录 → \`../target/release/uniproxy\` → \`./uniproxy\`（升级请在新解压目录或源码根目录执行）。
 
-          ### 中兴路由器（SSH 离线推送）
+          ### 特定设备 / 路由器（支持设备别名，均为小写）
 
-          > \`SR7410\` 使用 \`/Plugin/zxproxy\`；\`SR6211\` 请替换为 \`/status/zxproxy\`。
+          - \`openwrt\`：OpenWrt 通用设备（安装目录 \`/etc/uniproxy\`，支持 \`/etc/init.d/uniproxy\` 自启）
+          - \`sr7410\`：中兴问天 BE7200 Pro+（安装目录 \`/Plugin/uniproxy\`）
+          - \`sr6211\`：中兴 AX5400 Pro+（安装目录 \`/status/uniproxy\`）
+
+          \`\`\`bash
+          # OpenWrt 等有完整环境的路由器可直接通过设备别名安装：
+          ./uniproxy.sh openwrt install
+          \`\`\`
+
+          #### 离线 SSH 推送（如中兴原厂固件无完整 HTTPS 工具链）
 
           \`\`\`bash
           tar -xzf ${ARM64_ARCHIVE}
 
-          # 首次安装
-          ssh sr7410 'mkdir -p /Plugin/zxproxy && cat > /Plugin/zxproxy/zxproxy && chmod +x /Plugin/zxproxy/zxproxy' < zxproxy
-          ssh sr7410 'cat > /Plugin/zxproxy/zxproxy.sh && chmod +x /Plugin/zxproxy/zxproxy.sh' < zxproxy.sh
-          ssh sr7410 '/Plugin/zxproxy/zxproxy.sh start && /Plugin/zxproxy/zxproxy.sh autostart'
+          # 首次安装（以 sr7410 为例，sr6211 请将 /Plugin/uniproxy 替换为 /status/uniproxy 并使用 devices/sr6211.sh）
+          ssh sr7410 'mkdir -p /Plugin/uniproxy && cat > /Plugin/uniproxy/uniproxy && chmod +x /Plugin/uniproxy/uniproxy' < uniproxy
+          ssh sr7410 'cat > /Plugin/uniproxy/uniproxy.sh && chmod +x /Plugin/uniproxy/uniproxy.sh' < uniproxy.sh
+          ssh sr7410 'cat > /Plugin/uniproxy/device.sh' < devices/sr7410.sh
+          ssh sr7410 '/Plugin/uniproxy/uniproxy.sh start && /Plugin/uniproxy/uniproxy.sh autostart'
 
           # 升级更新（保留 state.json）
-          ssh sr7410 '/Plugin/zxproxy/zxproxy.sh stop'
-          ssh sr7410 'cat > /Plugin/zxproxy/zxproxy.new && chmod +x /Plugin/zxproxy/zxproxy.new && mv /Plugin/zxproxy/zxproxy.new /Plugin/zxproxy/zxproxy' < zxproxy
-          ssh sr7410 'cat > /Plugin/zxproxy/zxproxy.sh && chmod +x /Plugin/zxproxy/zxproxy.sh' < zxproxy.sh
-          ssh sr7410 '/Plugin/zxproxy/zxproxy.sh start && /Plugin/zxproxy/zxproxy.sh status'
+          ssh sr7410 '/Plugin/uniproxy/uniproxy.sh stop'
+          ssh sr7410 'cat > /Plugin/uniproxy/uniproxy.new && chmod +x /Plugin/uniproxy/uniproxy.new && mv /Plugin/uniproxy/uniproxy.new /Plugin/uniproxy/uniproxy' < uniproxy
+          ssh sr7410 'cat > /Plugin/uniproxy/uniproxy.sh && chmod +x /Plugin/uniproxy/uniproxy.sh' < uniproxy.sh
+          ssh sr7410 'cat > /Plugin/uniproxy/device.sh' < devices/sr7410.sh
+          ssh sr7410 '/Plugin/uniproxy/uniproxy.sh start && /Plugin/uniproxy/uniproxy.sh status'
           \`\`\`
 
           ---
-          <!-- zxproxy-install-end -->
+          <!-- uniproxy-install-end -->
           EOF
 
           gh release edit "${TAG}" --notes-file "${FINAL_NOTES}"

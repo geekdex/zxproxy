@@ -14,11 +14,11 @@ fn reset_password_command() -> String {
         if let Some(dir) = exe.parent() {
             let dir_str = dir.to_string_lossy();
             if !dir_str.is_empty() && dir_str != "/" {
-                return format!("{}/zxproxy.sh reset-password", dir_str);
+                return format!("{}/uniproxy.sh reset-password", dir_str);
             }
         }
     }
-    "/Plugin/zxproxy/zxproxy.sh reset-password".to_string()
+    "/opt/uniproxy/uniproxy.sh reset-password".to_string()
 }
 
 #[derive(Template)]
@@ -312,7 +312,7 @@ mod tests {
                 route
             );
             assert!(
-                html.contains("github.com/geekdex/zxproxy"),
+                html.contains("github.com/geekdex/uniproxy"),
                 "{} should keep footer GitHub link",
                 route
             );

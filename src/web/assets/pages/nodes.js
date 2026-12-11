@@ -32,22 +32,22 @@ const JSON_IMPORT_EXAMPLE = JSON.stringify({
   ]
 }, null, 2);
 
-let NODE_VIEW_MODE = getViewMode('zxproxy_node_view');
+let NODE_VIEW_MODE = getViewMode('uniproxy_node_view');
 const SELECTED_NODE_TAGS = new Set();
 let NODE_SORT_MODE = (() => {
   try {
-    const v = localStorage.getItem('zxproxy_node_sort');
+    const v = localStorage.getItem('uniproxy_node_sort');
     return (v === 'lat_asc' || v === 'lat_desc') ? v : 'default';
   } catch { return 'default'; }
 })();
 let NODE_PAGE = 1;
-let NODE_PAGE_SIZE = getPageSize('zxproxy_node_page_size', 20);
+let NODE_PAGE_SIZE = getPageSize('uniproxy_node_page_size', 20);
 let SPEEDTEST_POLL_TIMER = null;
 let WAS_SPEEDTEST_RUNNING = false;
 let LAST_NODES_RENDER_SIG = '';
 
 function setNodeViewMode(mode) {
-  NODE_VIEW_MODE = saveViewMode('zxproxy_node_view', mode);
+  NODE_VIEW_MODE = saveViewMode('uniproxy_node_view', mode);
   renderNodes(STATE);
 }
 function setNodePage(p) {
@@ -55,7 +55,7 @@ function setNodePage(p) {
   renderNodes(STATE);
 }
 function setNodePageSize(sz) {
-  NODE_PAGE_SIZE = savePageSize('zxproxy_node_page_size', sz, 20);
+  NODE_PAGE_SIZE = savePageSize('uniproxy_node_page_size', sz, 20);
   NODE_PAGE = 1;
   renderNodes(STATE);
 }
@@ -129,7 +129,7 @@ function syncNodeToolbar(s) {
 
 function setNodeSortMode(mode) {
   NODE_SORT_MODE = (mode === 'lat_asc' || mode === 'lat_desc') ? mode : 'default';
-  try { localStorage.setItem('zxproxy_node_sort', NODE_SORT_MODE); } catch {}
+  try { localStorage.setItem('uniproxy_node_sort', NODE_SORT_MODE); } catch {}
   NODE_PAGE = 1;
   renderNodes(STATE);
 }

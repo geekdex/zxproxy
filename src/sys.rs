@@ -5,7 +5,7 @@ use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// Kernel fwmark (`SO_MARK`) applied to `zxproxy`'s own outbound sockets in local host mode
+/// Kernel fwmark (`SO_MARK`) applied to `uniproxy`'s own outbound sockets in local host mode
 /// so `OUTPUT` iptables rules can bypass them without creating a routing loop.
 /// Remains `0` in router `gateway` mode to avoid interfering with hardware offload marks.
 pub const LOCAL_OUTBOUND_MARK: u32 = 0x2334;
@@ -535,7 +535,7 @@ fn run_ip6tables(args: &[&str]) -> bool {
     run_iptables_cmd("ip6tables", args)
 }
 
-/// Query kernel iptables/nftables to check if the `ZXPROXY` or `ZXPROXY_OUT` chain is currently active.
+/// Query kernel iptables/nftables to check if the `UNIPROXY` or `UNIPROXY_OUT` chain is currently active.
 pub fn is_tproxy_enabled(lan_if: Option<&str>) -> bool {
     match lan_if {
         Some(iface) => run_iptables(&[
@@ -546,11 +546,11 @@ pub fn is_tproxy_enabled(lan_if: Option<&str>) -> bool {
             "-i",
             iface,
             "-j",
-            "ZXPROXY",
+            "UNIPROXY",
         ]),
         None => {
-            run_iptables(&["-t", "nat", "-C", "OUTPUT", "-j", "ZXPROXY_OUT"])
-                || run_iptables_cmd("nft", &["list", "table", "inet", "zxproxy"])
+            run_iptables(&["-t", "nat", "-C", "OUTPUT", "-j", "UNIPROXY_OUT"])
+                || run_iptables_cmd("nft", &["list", "table", "inet", "uniproxy"])
         }
     }
 }
@@ -567,19 +567,19 @@ fn disable_gateway_tproxy(lan_if: &str) {
                 "-i",
                 lan_if,
                 "-j",
-                "ZXPROXY",
+                "UNIPROXY",
             ],
         ) {}
-        let _ = run_iptables_cmd(bin, &["-t", "nat", "-F", "ZXPROXY"]);
-        let _ = run_iptables_cmd(bin, &["-t", "nat", "-X", "ZXPROXY"]);
+        let _ = run_iptables_cmd(bin, &["-t", "nat", "-F", "UNIPROXY"]);
+        let _ = run_iptables_cmd(bin, &["-t", "nat", "-X", "UNIPROXY"]);
 
-        while run_iptables_cmd(bin, &["-D", "FORWARD", "-i", lan_if, "-j", "ZXPROXY_FWD"]) {}
-        let _ = run_iptables_cmd(bin, &["-F", "ZXPROXY_FWD"]);
-        let _ = run_iptables_cmd(bin, &["-X", "ZXPROXY_FWD"]);
+        while run_iptables_cmd(bin, &["-D", "FORWARD", "-i", lan_if, "-j", "UNIPROXY_FWD"]) {}
+        let _ = run_iptables_cmd(bin, &["-F", "UNIPROXY_FWD"]);
+        let _ = run_iptables_cmd(bin, &["-X", "UNIPROXY_FWD"]);
 
-        while run_iptables_cmd(bin, &["-D", "INPUT", "-i", lan_if, "-j", "ZXPROXY_IN"]) {}
-        let _ = run_iptables_cmd(bin, &["-F", "ZXPROXY_IN"]);
-        let _ = run_iptables_cmd(bin, &["-X", "ZXPROXY_IN"]);
+        while run_iptables_cmd(bin, &["-D", "INPUT", "-i", lan_if, "-j", "UNIPROXY_IN"]) {}
+        let _ = run_iptables_cmd(bin, &["-F", "UNIPROXY_IN"]);
+        let _ = run_iptables_cmd(bin, &["-X", "UNIPROXY_IN"]);
     }
     // Legacy single-rule cleanup for smooth upgrades
     while run_iptables(&[
@@ -599,19 +599,19 @@ fn disable_gateway_tproxy(lan_if: &str) {
 }
 
 fn disable_local_tproxy() {
-    let _ = run_iptables_cmd("nft", &["delete", "table", "inet", "zxproxy"]);
+    let _ = run_iptables_cmd("nft", &["delete", "table", "inet", "uniproxy"]);
     for bin in ["iptables", "ip6tables"] {
-        while run_iptables_cmd(bin, &["-t", "nat", "-D", "OUTPUT", "-j", "ZXPROXY_OUT"]) {}
-        let _ = run_iptables_cmd(bin, &["-t", "nat", "-F", "ZXPROXY_OUT"]);
-        let _ = run_iptables_cmd(bin, &["-t", "nat", "-X", "ZXPROXY_OUT"]);
+        while run_iptables_cmd(bin, &["-t", "nat", "-D", "OUTPUT", "-j", "UNIPROXY_OUT"]) {}
+        let _ = run_iptables_cmd(bin, &["-t", "nat", "-F", "UNIPROXY_OUT"]);
+        let _ = run_iptables_cmd(bin, &["-t", "nat", "-X", "UNIPROXY_OUT"]);
 
-        while run_iptables_cmd(bin, &["-D", "OUTPUT", "-j", "ZXPROXY_OUT_FWD"]) {}
-        let _ = run_iptables_cmd(bin, &["-F", "ZXPROXY_OUT_FWD"]);
-        let _ = run_iptables_cmd(bin, &["-X", "ZXPROXY_OUT_FWD"]);
+        while run_iptables_cmd(bin, &["-D", "OUTPUT", "-j", "UNIPROXY_OUT_FWD"]) {}
+        let _ = run_iptables_cmd(bin, &["-F", "UNIPROXY_OUT_FWD"]);
+        let _ = run_iptables_cmd(bin, &["-X", "UNIPROXY_OUT_FWD"]);
     }
 }
 
-/// Cleanly remove ZXPROXY transparent proxy iptables/ip6tables rules (idempotent, safe to call anytime).
+/// Cleanly remove UNIPROXY transparent proxy iptables/ip6tables rules (idempotent, safe to call anytime).
 pub fn disable_tproxy(lan_if: Option<&str>) {
     match lan_if {
         Some(iface) => disable_gateway_tproxy(iface),
@@ -625,9 +625,9 @@ pub fn cleanup_all_tproxy(lan_if: Option<&str>) {
     if let Some(iface) = lan_if {
         disable_gateway_tproxy(iface);
     }
-    // Only scan other interfaces if a ZXPROXY chain still exists
-    let chain_remains = run_iptables(&["-t", "nat", "-L", "ZXPROXY", "-n"])
-        || run_ip6tables(&["-t", "nat", "-L", "ZXPROXY", "-n"]);
+    // Only scan other interfaces if a UNIPROXY chain still exists
+    let chain_remains = run_iptables(&["-t", "nat", "-L", "UNIPROXY", "-n"])
+        || run_ip6tables(&["-t", "nat", "-L", "UNIPROXY", "-n"]);
     if chain_remains {
         if let Ok(entries) = std::fs::read_dir("/sys/class/net") {
             for entry in entries.flatten() {
@@ -649,7 +649,7 @@ fn build_local_nftables_script(
     v6_rules: &[TproxyCidrRule],
 ) -> String {
     let mut s = String::new();
-    s.push_str("table inet zxproxy {\n");
+    s.push_str("table inet uniproxy {\n");
     s.push_str("  chain output_nat {\n");
     s.push_str("    type nat hook output priority -100; policy accept;\n");
     s.push_str(&format!(
@@ -753,18 +753,18 @@ fn enable_local_tproxy(
     let dns_p = dns_port.to_string();
     let tcp_p = tcp_port.to_string();
 
-    if !run_iptables(&["-t", "nat", "-N", "ZXPROXY_OUT"]) {
+    if !run_iptables(&["-t", "nat", "-N", "UNIPROXY_OUT"]) {
         return Err(
-            "创建 iptables 链 ZXPROXY_OUT 失败（需要 root 或 CAP_NET_ADMIN 权限）".to_string(),
+            "创建 iptables 链 UNIPROXY_OUT 失败（需要 root 或 CAP_NET_ADMIN 权限）".to_string(),
         );
     }
 
-    // 1. Always bypass zxproxy's own outbound & upstream DNS traffic first
+    // 1. Always bypass uniproxy's own outbound & upstream DNS traffic first
     let mut ok = run_iptables(&[
         "-t",
         "nat",
         "-A",
-        "ZXPROXY_OUT",
+        "UNIPROXY_OUT",
         "-m",
         "mark",
         "--mark",
@@ -779,7 +779,7 @@ fn enable_local_tproxy(
             "-t",
             "nat",
             "-A",
-            "ZXPROXY_OUT",
+            "UNIPROXY_OUT",
             "-p",
             "udp",
             "--dport",
@@ -805,7 +805,7 @@ fn enable_local_tproxy(
                 "-t",
                 "nat",
                 "-A",
-                "ZXPROXY_OUT",
+                "UNIPROXY_OUT",
                 "-p",
                 "tcp",
                 "-d",
@@ -827,7 +827,7 @@ fn enable_local_tproxy(
                     "-t",
                     "nat",
                     "-A",
-                    "ZXPROXY_OUT",
+                    "UNIPROXY_OUT",
                     "-p",
                     "tcp",
                     "-d",
@@ -840,7 +840,7 @@ fn enable_local_tproxy(
                     "-t",
                     "nat",
                     "-A",
-                    "ZXPROXY_OUT",
+                    "UNIPROXY_OUT",
                     "-p",
                     "tcp",
                     "-d",
@@ -864,7 +864,7 @@ fn enable_local_tproxy(
             "-t",
             "nat",
             "-A",
-            "ZXPROXY_OUT",
+            "UNIPROXY_OUT",
             "-p",
             "tcp",
             "-d",
@@ -873,7 +873,7 @@ fn enable_local_tproxy(
             "REDIRECT",
             "--to-ports",
             &tcp_p,
-        ]) && run_iptables(&["-t", "nat", "-I", "OUTPUT", "1", "-j", "ZXPROXY_OUT"]);
+        ]) && run_iptables(&["-t", "nat", "-I", "OUTPUT", "1", "-j", "UNIPROXY_OUT"]);
 
     if !ok {
         disable_local_tproxy();
@@ -881,10 +881,10 @@ fn enable_local_tproxy(
     }
 
     // Best-effort QUIC fallback on OUTPUT for proxied IPv4 CIDRs + Fake-IP range
-    if run_iptables(&["-N", "ZXPROXY_OUT_FWD"]) {
+    if run_iptables(&["-N", "UNIPROXY_OUT_FWD"]) {
         let _ = run_iptables(&[
             "-A",
-            "ZXPROXY_OUT_FWD",
+            "UNIPROXY_OUT_FWD",
             "-m",
             "mark",
             "--mark",
@@ -896,7 +896,7 @@ fn enable_local_tproxy(
             let target = if r.is_direct { "RETURN" } else { "REJECT" };
             let _ = run_iptables(&[
                 "-A",
-                "ZXPROXY_OUT_FWD",
+                "UNIPROXY_OUT_FWD",
                 "-p",
                 "udp",
                 "-d",
@@ -909,7 +909,7 @@ fn enable_local_tproxy(
         }
         let _ = run_iptables(&[
             "-A",
-            "ZXPROXY_OUT_FWD",
+            "UNIPROXY_OUT_FWD",
             "-p",
             "udp",
             "-d",
@@ -919,7 +919,7 @@ fn enable_local_tproxy(
             "-j",
             "REJECT",
         ]);
-        let _ = run_iptables(&["-I", "OUTPUT", "1", "-j", "ZXPROXY_OUT_FWD"]);
+        let _ = run_iptables(&["-I", "OUTPUT", "1", "-j", "UNIPROXY_OUT_FWD"]);
     }
 
     // Best-effort IPv6 local transparent proxy + IPv6 DNS (UDP/53) rejection so dual-stack
@@ -927,14 +927,14 @@ fn enable_local_tproxy(
     let mut v6_nat_active = false;
     if let Some(v6_p_num) = tcp_v6_port {
         if v6_rules.iter().any(|r| !r.is_direct)
-            && run_ip6tables(&["-t", "nat", "-N", "ZXPROXY_OUT"])
+            && run_ip6tables(&["-t", "nat", "-N", "UNIPROXY_OUT"])
         {
             let v6_p = v6_p_num.to_string();
             let mut v6_ok = run_ip6tables(&[
                 "-t",
                 "nat",
                 "-A",
-                "ZXPROXY_OUT",
+                "UNIPROXY_OUT",
                 "-m",
                 "mark",
                 "--mark",
@@ -949,7 +949,7 @@ fn enable_local_tproxy(
                             "-t",
                             "nat",
                             "-A",
-                            "ZXPROXY_OUT",
+                            "UNIPROXY_OUT",
                             "-p",
                             "tcp",
                             "-d",
@@ -962,7 +962,7 @@ fn enable_local_tproxy(
                             "-t",
                             "nat",
                             "-A",
-                            "ZXPROXY_OUT",
+                            "UNIPROXY_OUT",
                             "-p",
                             "tcp",
                             "-d",
@@ -979,18 +979,18 @@ fn enable_local_tproxy(
                     }
                 }
             }
-            if v6_ok && run_ip6tables(&["-t", "nat", "-I", "OUTPUT", "1", "-j", "ZXPROXY_OUT"]) {
+            if v6_ok && run_ip6tables(&["-t", "nat", "-I", "OUTPUT", "1", "-j", "UNIPROXY_OUT"]) {
                 v6_nat_active = true;
             } else {
-                let _ = run_ip6tables(&["-t", "nat", "-F", "ZXPROXY_OUT"]);
-                let _ = run_ip6tables(&["-t", "nat", "-X", "ZXPROXY_OUT"]);
+                let _ = run_ip6tables(&["-t", "nat", "-F", "UNIPROXY_OUT"]);
+                let _ = run_ip6tables(&["-t", "nat", "-X", "UNIPROXY_OUT"]);
             }
         }
     }
-    if run_ip6tables(&["-N", "ZXPROXY_OUT_FWD"]) {
+    if run_ip6tables(&["-N", "UNIPROXY_OUT_FWD"]) {
         let _ = run_ip6tables(&[
             "-A",
-            "ZXPROXY_OUT_FWD",
+            "UNIPROXY_OUT_FWD",
             "-m",
             "mark",
             "--mark",
@@ -1000,7 +1000,7 @@ fn enable_local_tproxy(
         ]);
         let _ = run_ip6tables(&[
             "-A",
-            "ZXPROXY_OUT_FWD",
+            "UNIPROXY_OUT_FWD",
             "-p",
             "udp",
             "--dport",
@@ -1013,7 +1013,7 @@ fn enable_local_tproxy(
                 let target = if r.is_direct { "RETURN" } else { "REJECT" };
                 let _ = run_ip6tables(&[
                     "-A",
-                    "ZXPROXY_OUT_FWD",
+                    "UNIPROXY_OUT_FWD",
                     "-p",
                     "udp",
                     "-d",
@@ -1025,7 +1025,7 @@ fn enable_local_tproxy(
                 ]);
             }
         }
-        let _ = run_ip6tables(&["-I", "OUTPUT", "1", "-j", "ZXPROXY_OUT_FWD"]);
+        let _ = run_ip6tables(&["-I", "OUTPUT", "1", "-j", "UNIPROXY_OUT_FWD"]);
     }
 
     Ok(())
@@ -1051,14 +1051,14 @@ pub fn enable_tproxy(
     let dns_p = dns_port.to_string();
     let tcp_p = tcp_port.to_string();
 
-    if !run_iptables(&["-t", "nat", "-N", "ZXPROXY"]) {
-        return Err("创建 iptables 链 ZXPROXY 失败（需要 root 权限）".to_string());
+    if !run_iptables(&["-t", "nat", "-N", "UNIPROXY"]) {
+        return Err("创建 iptables 链 UNIPROXY 失败（需要 root 权限）".to_string());
     }
     let mut ok = run_iptables(&[
         "-t",
         "nat",
         "-A",
-        "ZXPROXY",
+        "UNIPROXY",
         "-p",
         "udp",
         "--dport",
@@ -1072,14 +1072,14 @@ pub fn enable_tproxy(
         for r in v4_rules {
             let step = if r.is_direct {
                 run_iptables(&[
-                    "-t", "nat", "-A", "ZXPROXY", "-p", "tcp", "-d", &r.cidr, "-j", "RETURN",
+                    "-t", "nat", "-A", "UNIPROXY", "-p", "tcp", "-d", &r.cidr, "-j", "RETURN",
                 ])
             } else {
                 run_iptables(&[
                     "-t",
                     "nat",
                     "-A",
-                    "ZXPROXY",
+                    "UNIPROXY",
                     "-p",
                     "tcp",
                     "-d",
@@ -1101,7 +1101,7 @@ pub fn enable_tproxy(
             "-t",
             "nat",
             "-A",
-            "ZXPROXY",
+            "UNIPROXY",
             "-p",
             "tcp",
             "-d",
@@ -1119,7 +1119,7 @@ pub fn enable_tproxy(
             "-i",
             lan_if,
             "-j",
-            "ZXPROXY",
+            "UNIPROXY",
         ]);
 
     if !ok {
@@ -1128,12 +1128,12 @@ pub fn enable_tproxy(
     }
 
     // Best-effort QUIC fallback for proxied IPv4 CIDRs + Fake-IP range
-    if run_iptables(&["-N", "ZXPROXY_FWD"]) {
+    if run_iptables(&["-N", "UNIPROXY_FWD"]) {
         for r in v4_rules {
             if r.is_direct {
                 let _ = run_iptables(&[
                     "-A",
-                    "ZXPROXY_FWD",
+                    "UNIPROXY_FWD",
                     "-p",
                     "udp",
                     "-d",
@@ -1146,7 +1146,7 @@ pub fn enable_tproxy(
             } else {
                 let _ = run_iptables(&[
                     "-A",
-                    "ZXPROXY_FWD",
+                    "UNIPROXY_FWD",
                     "-p",
                     "udp",
                     "-d",
@@ -1160,7 +1160,7 @@ pub fn enable_tproxy(
         }
         let _ = run_iptables(&[
             "-A",
-            "ZXPROXY_FWD",
+            "UNIPROXY_FWD",
             "-p",
             "udp",
             "-d",
@@ -1170,26 +1170,27 @@ pub fn enable_tproxy(
             "-j",
             "REJECT",
         ]);
-        let _ = run_iptables(&["-I", "FORWARD", "1", "-i", lan_if, "-j", "ZXPROXY_FWD"]);
+        let _ = run_iptables(&["-I", "FORWARD", "1", "-i", lan_if, "-j", "UNIPROXY_FWD"]);
     }
 
     // Best-effort IPv6 transparent proxy (only installed when at least one non-direct IPv6 rule exists)
     let mut v6_nat_active = false;
     if let Some(v6_p_num) = tcp_v6_port {
-        if v6_rules.iter().any(|r| !r.is_direct) && run_ip6tables(&["-t", "nat", "-N", "ZXPROXY"]) {
+        if v6_rules.iter().any(|r| !r.is_direct) && run_ip6tables(&["-t", "nat", "-N", "UNIPROXY"])
+        {
             let v6_p = v6_p_num.to_string();
             let mut v6_ok = true;
             for r in v6_rules {
                 let step = if r.is_direct {
                     run_ip6tables(&[
-                        "-t", "nat", "-A", "ZXPROXY", "-p", "tcp", "-d", &r.cidr, "-j", "RETURN",
+                        "-t", "nat", "-A", "UNIPROXY", "-p", "tcp", "-d", &r.cidr, "-j", "RETURN",
                     ])
                 } else {
                     run_ip6tables(&[
                         "-t",
                         "nat",
                         "-A",
-                        "ZXPROXY",
+                        "UNIPROXY",
                         "-p",
                         "tcp",
                         "-d",
@@ -1215,24 +1216,24 @@ pub fn enable_tproxy(
                     "-i",
                     lan_if,
                     "-j",
-                    "ZXPROXY",
+                    "UNIPROXY",
                 ])
             {
                 v6_nat_active = true;
             } else {
-                let _ = run_ip6tables(&["-t", "nat", "-F", "ZXPROXY"]);
-                let _ = run_ip6tables(&["-t", "nat", "-X", "ZXPROXY"]);
+                let _ = run_ip6tables(&["-t", "nat", "-F", "UNIPROXY"]);
+                let _ = run_ip6tables(&["-t", "nat", "-X", "UNIPROXY"]);
             }
         }
     }
 
     // Best-effort IPv6 DNS (UDP/53) rejection on LAN INPUT & FORWARD so dual-stack LAN clients
-    // fall back to IPv4 DNS (redirected to ZXProxy Fake-IP DNS) instead of leaking AAAA/real IPs.
+    // fall back to IPv4 DNS (redirected to UniProxy Fake-IP DNS) instead of leaking AAAA/real IPs.
     // On IPv4-only routers where ip6tables is unavailable, these calls are harmless no-ops.
-    if run_ip6tables(&["-N", "ZXPROXY_IN"]) {
+    if run_ip6tables(&["-N", "UNIPROXY_IN"]) {
         let _ = run_ip6tables(&[
             "-A",
-            "ZXPROXY_IN",
+            "UNIPROXY_IN",
             "-p",
             "udp",
             "--dport",
@@ -1240,12 +1241,12 @@ pub fn enable_tproxy(
             "-j",
             "REJECT",
         ]);
-        let _ = run_ip6tables(&["-I", "INPUT", "1", "-i", lan_if, "-j", "ZXPROXY_IN"]);
+        let _ = run_ip6tables(&["-I", "INPUT", "1", "-i", lan_if, "-j", "UNIPROXY_IN"]);
     }
-    if run_ip6tables(&["-N", "ZXPROXY_FWD"]) {
+    if run_ip6tables(&["-N", "UNIPROXY_FWD"]) {
         let _ = run_ip6tables(&[
             "-A",
-            "ZXPROXY_FWD",
+            "UNIPROXY_FWD",
             "-p",
             "udp",
             "--dport",
@@ -1258,7 +1259,7 @@ pub fn enable_tproxy(
                 let target = if r.is_direct { "RETURN" } else { "REJECT" };
                 let _ = run_ip6tables(&[
                     "-A",
-                    "ZXPROXY_FWD",
+                    "UNIPROXY_FWD",
                     "-p",
                     "udp",
                     "-d",
@@ -1270,7 +1271,7 @@ pub fn enable_tproxy(
                 ]);
             }
         }
-        let _ = run_ip6tables(&["-I", "FORWARD", "1", "-i", lan_if, "-j", "ZXPROXY_FWD"]);
+        let _ = run_ip6tables(&["-I", "FORWARD", "1", "-i", lan_if, "-j", "UNIPROXY_FWD"]);
     }
     Ok(())
 }

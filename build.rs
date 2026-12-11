@@ -18,8 +18,8 @@ fn main() {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(current_local_rfc3339);
 
-    println!("cargo:rustc-env=ZXPROXY_VERSION={version}");
-    println!("cargo:rustc-env=ZXPROXY_RELEASE_TIME={release_time}");
+    println!("cargo:rustc-env=UNIPROXY_VERSION={version}");
+    println!("cargo:rustc-env=UNIPROXY_RELEASE_TIME={release_time}");
 }
 
 fn current_local_rfc3339() -> String {

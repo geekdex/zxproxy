@@ -238,7 +238,7 @@ impl IpRules {
             .sum()
     }
 
-    /// Ordered IPv4 CIDR rules for `iptables` `ZXPROXY` / `ZXPROXY_FWD` chains.
+    /// Ordered IPv4 CIDR rules for `iptables` `UNIPROXY` / `UNIPROXY_FWD` chains.
     pub fn tproxy_rules_v4(&self) -> Vec<TproxyCidrRule> {
         let guard = self.inner.read().unwrap();
         let mut out = Vec::new();
@@ -254,7 +254,7 @@ impl IpRules {
         out
     }
 
-    /// Ordered IPv6 CIDR rules for `ip6tables` `ZXPROXY` / `ZXPROXY_FWD` chains.
+    /// Ordered IPv6 CIDR rules for `ip6tables` `UNIPROXY` / `UNIPROXY_FWD` chains.
     pub fn tproxy_rules_v6(&self) -> Vec<TproxyCidrRule> {
         let guard = self.inner.read().unwrap();
         let mut out = Vec::new();
